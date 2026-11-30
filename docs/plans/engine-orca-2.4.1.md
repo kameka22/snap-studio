@@ -620,7 +620,9 @@ What changes for us:
   `…_Linux_AppImage_Ubuntu2404_V{v}…`); `engine.yml` takes the first
   published of both names. The profiles moved upstream to a
   `snapmaker-profiles` submodule, but the package still ships
-  `resources/profiles/Snapmaker`: `engine/keep.txt` is unchanged. Two
+  `resources/profiles/Snapmaker`. The AppImage no longer has `lib/` or
+  `libexec/` (the binary links the system's GTK 3, WebKitGTK 4.1 and
+  GStreamer): both leave `engine/keep.txt`'s `[linux]` list. Two
   profiles still start with a BOM: `strip_bom` stays.
 - **Renamed filaments**: the U1's 28 filament profiles for the 0.4 mm
   nozzle now end in `@U1 0.4 nozzle` ("Generic PLA" → "Generic PLA @U1 0.4
