@@ -16,9 +16,16 @@ plan: [plans/prime-tower-per-material.md](plans/prime-tower-per-material.md)).
 
 - *Engine*: Snapmaker Orca, like upstream OrcaSlicer, builds **one prime
   tower per plate** (`Print::m_wipe_tower_data`, one `wipe_tower_x/y` per
-  plate). Every head primes on it, so materials that don't bond with each
-  other are stacked and the tower can come off. Separate towers are an open
-  request upstream ([OrcaSlicer #8474](https://github.com/SoftFever/OrcaSlicer/issues/8474)).
+  plate). Since 2.4.1 that tower has **one block per adhesiveness
+  category** of material (`filament_adhesiveness_category`): each material
+  purges into its own block. Its outer wall and the seam between blocks are
+  still printed by whichever head ends the layer, so materials that don't
+  bond still meet there, unless one head prints the whole wall
+  (`wipe_tower_filament`; measured in
+  [plans/engine-orca-2.4.1.md](plans/engine-orca-2.4.1.md), T2). Snap
+  Studio sets that head itself on such plates (`advTowerAutoWall`). Separate
+  towers are an open request upstream
+  ([OrcaSlicer #8474](https://github.com/SoftFever/OrcaSlicer/issues/8474)).
 - *Snap Studio*: groups the plate's heads into cliques of materials that
   bond (`pmGroups`, bonding table in `ui/spoolcheck.js`), and generates one
   pillar per group, with one concentric ring per head (2 mm rings, an 8 mm
@@ -117,9 +124,9 @@ No cloud and no account: everything goes over the LAN to the U1's own **Moonrake
 - **Setting labels, tooltips and translations**: generated from Snapmaker Orca's sources (`Tab.cpp`, `PrintConfig.cpp`, `.po` files) by `scripts/gen-orca-settings.py`. None of it is written by hand.
 - **Speed slider** (50 to 120 %): speeds × f and accelerations × f². At 100 %, the G-code is exactly the profile's.
 - **Color mixing**: the preview color uses Snapmaker Orca's own pigment mixer (`filament_mixer_model.h`, MIT), ported as is in `mixcolor.rs` so that the swatch matches the slicer.
-- **Material bonding** (tower warnings, one tower per material, mixing): a small table in `ui/spoolcheck.js`. Same family bonds, known pairs come from Snapmaker's wiki and slicer guides, and **unknown pairs are never warned about**. The pillar sizes come from a feasibility slice documented in [plans/prime-tower-per-material.md](plans/prime-tower-per-material.md).
+- **Material bonding** (tower warnings, one tower per material, mixing): Snapmaker Orca's adhesiveness categories (2.4.1), in `ui/spoolcheck.js` and `presets.rs`, which also sends each filament's category to the engine when its profile has none. Two families bond when they share a category; for families without one (TPE…), known pairs come from Snapmaker's wiki and slicer guides, and **unknown pairs are never warned about**. The pillar sizes come from a feasibility slice documented in [plans/prime-tower-per-material.md](plans/prime-tower-per-material.md).
 - **Supports hint** (`support_hint.rs`, `plate_support_hint`, `ui/prepare.js`): with supports off, a mesh estimate (parts in the air, a long overhang, large overhangs) is a badge, not the engine's test. **Show Overhangs** colors faces past the profile's `support_threshold_angle` and hatches hidden ones. After a slice without supports, the engine's own warning is shown, with a button that turns supports on and slices again.
-- **Plate and material** (`ui/plate-rules.js`, `ui/control.js`): the plate is chosen in Control and kept per printer. Warnings and the glue tip come from `PLATE_RULES`; pairs not listed are fine. A chip suggests the highest filament-profile bed temperature for that plate and sets the target only when clicked. Before a start, a mismatch between the sliced plate and the printer's plate is warned, and glue is a reminder that does not block Start. The engine still receives `curr_bed_type` from the slice. The ignored check `engine_writes_the_plate` stays ignored; the engine is not upgraded here (#86 is out of the 0.19 scope).
+- **Plate and material** (`ui/plate-rules.js`, `ui/control.js`): the plate is chosen in Control and kept per printer. Warnings and the glue tip come from `PLATE_RULES`; pairs not listed are fine. A chip suggests the highest filament-profile bed temperature for that plate and sets the target only when clicked. Before a start, a mismatch between the sliced plate and the printer's plate is warned, and glue is a reminder that does not block Start. The engine still receives `curr_bed_type` from the slice. The ignored check `engine_writes_the_plate` is to run again on Snapmaker Orca 2.4.2 (#86).
 - **Spool check**: CIEDE2000 color distance with a tolerance of 10 between the file's colors and the loaded spools.
 - **Maintenance intervals**: head contacts every 100,000 tool changes, following Snapmaker's figure. The other intervals are prudent defaults, and the app says so, since Snapmaker gives none.
 - **Bed-mesh thresholds**: 0.5 / 1 mm by default, and manual leveling is only suggested above 2 mm, since the U1's mesh compensates below that.

@@ -11,6 +11,44 @@ with its packages for macOS, Windows and Linux. What comes next:
 
 ## [Unreleased]
 
+### Added
+- **Settings from Snapmaker Orca 2.4.1 in the slice sheet**: top and bottom
+  paint penetration layers (Surfaces), the minimum support contact area
+  (Supports), internal ribs for the prime tower (Multi-material), and the
+  first layer's travel acceleration and jerk (Quality) (#86).
+- **Settings from Snapmaker Orca 2.4.2 in the full settings list**: cooling
+  slowdown logic, cooling of overhangs and of the walls' transitions, solid
+  infill anchoring and short-travel acceleration (#86).
+
+### Changed
+- **Slicing engine updated to Snapmaker Orca 2.4.2** (#86):
+  - the prime tower now gives each kind of material its own block inside
+    the tower, by default. With materials that don't bond to each other, its
+    outer wall is printed in one of them, so they never meet: the warning
+    above Slice becomes an information line, with the other walls, no tower
+    and one tower per material. Prepare's tower estimate follows its new
+    size and place, and which materials bond with each other follows the
+    engine's own material categories;
+  - bridges follow Snapmaker's new defaults: in the U1's 0.20 mm Standard
+    profile, full bridge flow and density, and with supports on, bridges of
+    any length get supports (bridges up to 10 mm used to be left free);
+  - a few filament profiles come with new bed temperatures, from
+    Snapmaker's profiles;
+  - the support threshold angle starts at 1°: the engine refuses 0.
+  - Snapmaker's fixes: the nozzle lifts before its last move to the prime
+    tower, retraction before wiping follows its setting, the brim of each
+    object uses that object's filament, painted areas of the same mix print
+    as one path, mixed layers keep their ratios, and smoother top surfaces
+    and slower overhangs;
+  - Snapmaker's U1 filament profiles for the 0.4 mm nozzle now end in
+    "@U1 0.4 nozzle", with new purge amounts and pressure advance values.
+    A filament chosen under its former name in Heads or in the slice sheet
+    is found under its new one, instead of falling back to automatic;
+  - the sliced preview counts its layers right with the engine's new start
+    G-code: the start line no longer counts as the first layer;
+  - new Snapmaker filament profiles (PLA Starlight, Gradient and Marble,
+    Nylon, PETG…).
+
 ## [0.20.0] — 2026-11-15
 
 ### Added

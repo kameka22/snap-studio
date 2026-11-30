@@ -42,6 +42,34 @@ PO_DIRS = {"pt-BR": "pt_BR", "zh-Hans": "zh_CN"}
 FIXES = {
     "fr": {
         "Aligned back": "Alignée à l'arrière",
+        # Settings Snapmaker Orca 2.4.1 added, shown in the slice sheet.
+        "Top paint penetration layers": "Couches de pénétration de la peinture (dessus)",
+        "This is  the number of layers of top paint penetration.": "Nombre de couches sur lesquelles la peinture pénètre sous le dessus.",
+        "Bottom paint penetration layers": "Couches de pénétration de la peinture (dessous)",
+        "This is the number of layers of bottom paint penetration.": "Nombre de couches sur lesquelles la peinture pénètre au-dessus du dessous.",
+        "First layer travel": "Déplacements de la première couche",
+        "Acceleration of travel moves on the first layer. If expressed as a percentage it will be calculated based on the travel acceleration. A value of 0 means the printer will use its firmware default.": "Accélération des déplacements sur la première couche. En pourcentage, elle est calculée à partir de l’accélération des déplacements. À 0, l’imprimante utilise la valeur par défaut de son firmware.",
+        "Jerk of travel moves on the first layer. If expressed as a percentage it will be calculated based on the travel jerk. A value of 0 means the printer will use its firmware default.": "Jerk des déplacements sur la première couche. En pourcentage, il est calculé à partir du jerk des déplacements. À 0, l’imprimante utilise la valeur par défaut de son firmware.",
+        "Internal ribs": "Nervures internes",
+        "Enable internal ribs to increase the stability of the prime tower.": "Ajoute des nervures internes pour rendre la tour d’amorçage plus stable.",
+        "Minimum Support Contact Area": "Surface de contact minimale des supports",
+        "Lower values generate more support contact surfaces.": "Plus la valeur est basse, plus les supports ont de surfaces de contact.",
+        "Max speed": "Vitesse maximale",
+        "The maximum printing speed on the prime tower excluding ramming.": "Vitesse d’impression maximale sur la tour d’amorçage, hors pilonnage.",
+        # Settings Snapmaker Orca 2.4.2 added, in the profile details.
+        "Anchor solid infill by X mm": "Ancrer le remplissage plein de X mm",
+        "This parameter grows the top/bottom/solid layers by the specified mm to anchor them into the sparse infill and support the perimeters above. Can be a %% of the width of the perimeters.": "Élargit les couches pleines (dessus, dessous, internes) de la valeur indiquée pour les ancrer dans le remplissage clairsemé et soutenir les parois au-dessus. Peut être un % de la largeur des parois.",
+        "Speed of 100% overhang wall which has 0 overlap with the lower layer.": "Vitesse des parois en surplomb à 100 %, qui ne reposent pas du tout sur la couche du dessous.",
+        "Short travel": "Déplacements courts",
+        "Acceleration used for short travel moves near external perimeters. Short travels are moves shorter than the 'Retraction minimum travel' distance.\n\nLower values (e.g., 250-500 mm/s²) reduce ringing artifacts on sharp corners without significantly impacting print time.\n\nSet to 0 to disable (uses normal travel acceleration).": "Accélération des déplacements courts près des parois extérieures, c’est-à-dire plus courts que le « Déplacement minimal pour rétraction ».\n\nUne valeur basse (250 à 500 mm/s² par exemple) réduit les vibrations (ringing) aux angles vifs sans allonger beaucoup l’impression.\n\nÀ 0, désactivé : l’accélération normale des déplacements s’applique.",
+        "Cooling slowdown logic": "Logique de ralentissement pour le refroidissement",
+        "Determines how the printer slows down when minimum layer time isn't reached.\n\n'Uniform cooling' slows down all print features equally (current default behavior).\n\n'Consistent surface' prioritizes slowing infill and internal perimeters first, preserving external perimeter speed for better surface finish on glossy filaments. This helps reduce VFA (Vertical Fine Artifacts) and maintains consistent surface shine.": "Comment l’imprimante ralentit quand le temps minimal par couche n’est pas atteint.\n\n« Refroidissement uniforme » ralentit tout de la même façon (comportement habituel).\n\n« Surface régulière » ralentit d’abord le remplissage et les parois internes, et garde la vitesse de la paroi extérieure pour une meilleure finition des filaments brillants. Cela réduit les VFA (fins artefacts verticaux) et garde un brillant régulier.",
+        "Uniform cooling": "Refroidissement uniforme",
+        "Consistent surface": "Surface régulière",
+        "Perimeter transition distance": "Distance de transition des parois",
+        "Distance in millimeters before the end of slowed perimeters where the original print speed is gradually restored. This prevents visible speed transitions at the end of perimeters.\n\nOnly applies when 'Consistent surface' cooling logic is selected.": "Distance en millimètres, avant la fin des parois ralenties, sur laquelle la vitesse d’origine revient progressivement. Évite une transition de vitesse visible en fin de paroi.\n\nNe s’applique qu’avec la logique « Surface régulière ».",
+        "Overhang threshold for participating cooling": "Seuil de surplomb pris en compte pour le refroidissement",
+        "Decide which overhang part join the cooling function to slow down the speed. Expressed as percentage which indicates how much width of the line is without support from the lower layer. 100% means forcing cooling for all outer wall no matter how much overhang degree.": "Quelles parties en surplomb sont ralenties par le refroidissement, en pourcentage de la largeur de ligne sans appui sur la couche du dessous. 100 % force le refroidissement de toute la paroi extérieure, quel que soit le surplomb.",
     },
 }
 
@@ -101,8 +129,10 @@ def translator(lang):
 
 
 def load_defs(path, tr):
+    """Definitions by key, and the keys Orca shows in Developer mode only."""
     src = path.read_text(encoding="utf-8")
     keys = {}
+    develop = set()
     # `auto def_x = def = this->add("key", …)`: a definition another one
     # copies its list from (`def->enum_values = def_x->enum_values`).
     aliases = dict(re.findall(r'auto\s+(\w+)\s*=\s*def\s*=\s*this->add(?:_nullable)?\(\s*"([a-z0-9_]+)"', src))
@@ -119,6 +149,8 @@ def load_defs(path, tr):
         labels = [literals(v) for v in re.findall(r"def->enum_labels\.(?:push|emplace)_back\(\s*(?:L\()?\s*(" + STR + r")", block)]
         if values:
             info["enum"] = {v: tr(labels[j]) if j < len(labels) else v for j, v in enumerate(values)}
+        if re.search(r"def->mode\s*=\s*comDevelop\b", block):
+            develop.add(m.group(1))
         copied = re.search(r"def->enum_values\s*=\s*(\w+)->enum_values", block)
         if copied and copied.group(1) in aliases:
             copies[m.group(1)] = aliases[copied.group(1)]
@@ -140,7 +172,25 @@ def load_defs(path, tr):
     for key, source in copies.items():
         if "enum" in keys.get(source, {}) and "enum" not in keys[key]:
             keys[key]["enum"] = dict(keys[source]["enum"])
-    return keys
+    return keys, develop
+
+
+# Developer-mode settings (`comDevelop`) kept out of the tabs: the prime
+# tower's interface options, and the adhesiveness category Snap Studio sets
+# itself from the material (spoolcheck.js), and 2.4.2's overlap carving.
+# Only those 2.4.1 and 2.4.2 added: the
+# Developer-mode settings shown before stay shown. Ignored unless Orca
+# still marks them Developer-only.
+HIDDEN = {
+    "enable_tower_interface_features",
+    "enable_tower_interface_cooldown_during_tower",
+    "filament_tower_interface_pre_extrusion_dist",
+    "filament_tower_interface_pre_extrusion_length",
+    "filament_tower_interface_print_temp",
+    "filament_adhesiveness_category",
+    # 2.4.2: overlap carving between parts of several heads.
+    "enable_overlap_area_carving",
+}
 
 
 # ---------------------------------------------------------------- tabs
@@ -211,7 +261,18 @@ def generate(lang):
             body(tab, "void TabPrinter::build_fff()") + "\n" + body(tab, "void TabPrinter::build_unregular_pages("), tr
         ),
     }
-    keys = load_defs(ORCA / "src" / "libslic3r" / "PrintConfig.cpp", tr)
+    keys, develop = load_defs(ORCA / "src" / "libslic3r" / "PrintConfig.cpp", tr)
+    # Developer-mode settings 2.4.1 added to the tabs stay out of them, as in
+    # Orca's own window outside that mode. Their definitions are kept.
+    hidden = {k for k in HIDDEN if k in develop}
+    for kind in layout.values():
+        for p in kind:
+            for g in p["groups"]:
+                g["keys"] = [k for k in g["keys"] if k not in hidden]
+                if "lines" in g:
+                    g["lines"] = {k: v for k, v in g["lines"].items() if k not in hidden}
+            p["groups"] = [g for g in p["groups"] if g["keys"]]
+        kind[:] = [p for p in kind if p["groups"]]
 
     used = {k for kind in layout.values() for p in kind for g in p["groups"] for k in g["keys"]}
     missing = sorted(k for k in used if k not in keys)
