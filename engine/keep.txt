@@ -33,10 +33,11 @@ resources/cert/**
 resources/shaders/**
 
 [linux]
+# Since 2.4.2 the AppImage ships no lib/ or libexec/: bin/snapmaker-orca
+# links the system's libraries (GTK 3, WebKitGTK 4.1, GStreamer), the same
+# ones Snap Studio needs on Linux.
 AppRun
 bin/**
-lib/**
-libexec/**
 resources/profiles/Snapmaker.json
 resources/profiles/Snapmaker/**
 resources/printers/**
