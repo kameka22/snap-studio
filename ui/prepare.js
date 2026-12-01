@@ -435,6 +435,34 @@ async function prLoadMesh(o) {
    not leave the object invisible (yet selectable) for the session. */
 const prMeshRetry = (m) => !!m.failed && Date.now() - m.at > 5000;
 
+/* Objects whose file was moved or deleted since they were put on the
+   plate: one message for all of them (a 3MF's objects fail together),
+   with a button that takes them off the plate (undoable). */
+const PRM = { paths: new Set(), timer: 0 };
+function prMissingFile(o) {
+  PRM.paths.add(o.path);
+  clearTimeout(PRM.timer);
+  PRM.timer = setTimeout(() => {
+    const paths = new Set(PRM.paths);
+    PRM.paths.clear();
+    const gone = PR.objects.filter((x) => paths.has(x.path));
+    if (!gone.length) return;
+    const file = String(gone[0].path).split(/[\\/]/).pop();
+    const msg = gone.length === 1 ? tr("prepare.missing_file", { name: gone[0].name, file }) : tr("prepare.missing_files", { n: gone.length });
+    toast(msg, true, { label: tr("prepare.missing_remove"), run: () => prRemoveMissing(paths) });
+  }, 100);
+}
+
+function prRemoveMissing(paths) {
+  if (!PR.objects.some((o) => paths.has(o.path))) return;
+  prRemember();
+  PR.objects = PR.objects.filter((o) => !paths.has(o.path));
+  for (const id of [...PR.sel]) if (!PR.objects.some((o) => o.id === id)) PR.sel.delete(id);
+  prSave();
+  prRenderInspector();
+  prSchedule();
+}
+
 async function prLoadMeshNow(o) {
   const key = meshKey(o);
   const had = PR.meshes.get(key);
@@ -465,7 +493,8 @@ async function prLoadMeshNow(o) {
     const why = String(err?.message || err || "");
     console.warn("mesh:", o.name, why);
     PR.meshes.set(key, { failed: why, at: Date.now() });
-    toast(tr("prepare.bad_mesh", { name: o.name }) + (why ? ` (${why})` : ""), true);
+    if (err?.status === 410) prMissingFile(o);
+    else toast(tr("prepare.bad_mesh", { name: o.name }) + (why ? ` (${why})` : ""), true);
     return null;
   }
   const gl = PR.gl;
