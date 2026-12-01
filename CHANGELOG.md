@@ -48,6 +48,13 @@ with its packages for macOS, Windows and Linux. What comes next:
     G-code: the start line no longer counts as the first layer;
   - new Snapmaker filament profiles (PLA Starlight, Gradient and Marble,
     Nylon, PETG…).
+- **Linux requirements**: the download table says that slicing on Linux needs
+  Ubuntu 24.04, Debian 13 or newer (glibc 2.38).
+
+### Fixed
+- **A model file moved or deleted**: an object on the plate whose file is gone
+  now says so, with a button that takes it off the plate (undoable), instead
+  of a generic "can't read" message.
 
 ## [0.20.0] — 2026-11-15
 
