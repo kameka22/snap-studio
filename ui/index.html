@@ -741,6 +741,7 @@
         <div class="ex-section">
           <h2 data-i18n="explore.libraries">Libraries</h2>
           <div id="ex-libs"></div>
+          <button id="ex-custom-add" type="button" class="btn small" data-i18n="explore.custom.add">Add a Library…</button>
         </div>
       </div>
     </div>
@@ -756,6 +757,26 @@
     </div>
   </div>
 </section>
+<div id="ex-custom" class="modal hidden">
+  <form id="ex-custom-form" class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ex-custom-title">
+    <h3 id="ex-custom-title" data-i18n="explore.custom.add">Add a Library…</h3>
+    <div class="group">
+      <label class="grow-row">
+        <span class="k" data-i18n="explore.custom.name">Library name</span>
+        <input id="ex-custom-name" type="text" required maxlength="80" />
+      </label>
+      <label class="grow-row">
+        <span class="k" data-i18n="explore.custom.url">Website address</span>
+        <input id="ex-custom-url" type="url" required placeholder="https://" />
+      </label>
+    </div>
+    <p id="ex-custom-error" class="hidden" role="alert" data-i18n="explore.custom.invalid">Enter a name and a valid HTTP or HTTPS address.</p>
+    <div class="modal-actions">
+      <button id="ex-custom-cancel" type="button" class="btn" data-cancel data-i18n="common.cancel">Cancel</button>
+      <button type="submit" class="btn primary" data-i18n="explore.custom.save">Add Library</button>
+    </div>
+  </form>
+</div>
 <div id="lib-picker" class="modal hidden">
   <div class="modal-box ex-picker" role="dialog" aria-labelledby="ex-picker-title">
     <div class="ex-head">

@@ -1854,6 +1854,7 @@ body.no-toolbar .toolbar { display: none; }
 .ex-card.hero .ex-go { align-self: flex-end; pointer-events: none; }
 /* Below: the model libraries, four a row on a wide window (two rows of
    four), fewer as it narrows. */
+#ex-custom-add { margin-top: 12px; }
 #ex-libs .ex-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container (max-width: 860px) { #ex-libs .ex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 700px) { .ex-snap { grid-template-columns: 1fr; } }
