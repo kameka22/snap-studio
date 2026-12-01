@@ -152,9 +152,9 @@ Two spools, one new color: Snapmaker Orca's *Full Spectrum*, built in.
 
 Different materials that do not bond with each other on one plate, without a prime tower that comes off.
 
-- Since Snapmaker Orca 2.4.2, the single tower gives each kind of material
-  its own block, with an outer wall in one of them, so materials that do not
-  bond never meet. Under **Prime tower**, you can still choose **Per
+- With Snapmaker Orca 2.4.2 (Snap Studio 0.21), the single tower gives each
+  kind of material its own block, and Snap Studio prints its outer wall in
+  one of them, so materials that do not bond never meet. Under **Prime tower**, you can still choose **Per
   material** instead of **One tower**: small pillars, one per group of
   materials that bond, with one ring per head (or one pillar per head).
 - Offered only when two of the plate's materials do not bond, and on the

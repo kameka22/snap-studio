@@ -172,9 +172,10 @@ intégré.
 
 Des matériaux qui n'adhèrent pas entre eux sur un même plateau, sans tour d'amorçage qui se décolle.
 
-- Depuis Snapmaker Orca 2.4.2, la tour unique donne à chaque type de
-  matériau son propre bloc, avec une paroi extérieure dans l'un d'eux : les
-  matériaux qui n'adhèrent pas ne se touchent jamais. Sous **Tour
+- Avec Snapmaker Orca 2.4.2 (Snap Studio 0.21), la tour unique donne à
+  chaque type de matériau son propre bloc, et Snap Studio imprime sa paroi
+  extérieure dans l'un d'eux : les matériaux qui n'adhèrent pas ne se
+  touchent jamais. Sous **Tour
   d'amorçage**, vous pouvez toujours choisir **Par matériau** plutôt que
   **Une tour** : de petits piliers, un par groupe de matériaux qui adhèrent,
   avec un anneau par tête (ou un pilier par tête).
