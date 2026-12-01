@@ -1,6 +1,68 @@
 {
-  "current": "0.20",
+  "current": "0.21",
   "versions": [
+    {
+      "version": "0.21",
+      "tagline": {
+        "en": "The Snapmaker Orca 2.4.2 engine, with a prime tower that keeps each material apart, and a few fixes.",
+        "fr": "Le moteur Snapmaker Orca 2.4.2, avec une tour d’amorçage qui sépare chaque matériau, et quelques corrections."
+      },
+      "summary": {
+        "en": "Snapmaker Orca 2.4.2",
+        "fr": "Snapmaker Orca 2.4.2"
+      },
+      "features": [
+        {
+          "id": "orca-2-4-2",
+          "icon": "prepare",
+          "color": "#0a84ff",
+          "edge": "linear-gradient(90deg, #0a84ff, #64d2ff 50%, #30d158)",
+          "image": "../assets/slicing.webp",
+          "tag": {
+            "en": "Slicing",
+            "fr": "Découpe"
+          },
+          "chip": {
+            "en": "Snapmaker Orca 2.4.2",
+            "fr": "Snapmaker Orca 2.4.2",
+            "de": "Snapmaker Orca 2.4.2",
+            "es": "Snapmaker Orca 2.4.2",
+            "pt-BR": "Snapmaker Orca 2.4.2",
+            "it": "Snapmaker Orca 2.4.2",
+            "ja": "Snapmaker Orca 2.4.2",
+            "zh-Hans": "Snapmaker Orca 2.4.2",
+            "ko": "Snapmaker Orca 2.4.2"
+          },
+          "title": {
+            "en": "Slicing with Snapmaker Orca 2.4.2",
+            "fr": "La découpe avec Snapmaker Orca 2.4.2"
+          },
+          "text": {
+            "en": "The built-in engine moves to Snapmaker Orca 2.4.2, downloaded on its own. Its prime tower gives each kind of material its own block, and materials that don’t bond never touch: Prepare’s tower follows its new size and place. Bridges, supports and the U1’s filament profiles follow Snapmaker’s new defaults, with new filaments (PLA Starlight, Gradient and Marble, Nylon, PETG…), and the engine’s new settings join the slice sheet. A filament picked under its former name is found under its new one.",
+            "fr": "Le moteur intégré passe à Snapmaker Orca 2.4.2, téléchargé tout seul. Sa tour d’amorçage donne à chaque type de matériau son propre bloc, et les matériaux qui n’adhèrent pas ne se touchent jamais : la tour de Préparer suit sa nouvelle taille et sa nouvelle place. Les ponts, les supports et les profils de filament du U1 suivent les nouveaux réglages par défaut de Snapmaker, avec de nouveaux filaments (PLA Starlight, Gradient et Marble, Nylon, PETG…), et les nouveaux réglages du moteur arrivent dans la fiche de découpe. Un filament choisi sous son ancien nom est retrouvé sous le nouveau."
+          },
+          "alt": {
+            "en": "The slice sheet, with the printer, plate, quality, adjustments and the U1’s four heads.",
+            "fr": "La fiche de découpe, avec l’imprimante, le plateau, la qualité, les réglages et les quatre têtes du U1."
+          }
+        }
+      ],
+      "small": [
+        {
+          "icon": "check",
+          "color": "#30d158",
+          "title": {
+            "en": "Fixes",
+            "fr": "Corrections"
+          },
+          "text": {
+            "en": "An object whose model file was moved or deleted says so, with a button that takes it off the plate; the message stays as long as such an object is on the plate. The sliced preview counts its layers right with the engine’s new start G-code. The download table says that slicing on Linux needs Ubuntu 24.04, Debian 13 or newer.",
+            "fr": "Un objet dont le fichier a été déplacé ou supprimé le signale, avec un bouton qui le retire du plateau ; le message reste tant qu’un tel objet est sur le plateau. L’aperçu de découpe compte bien ses couches avec le nouveau G-code de départ du moteur. Le tableau des téléchargements indique que la découpe sous Linux demande Ubuntu 24.04, Debian 13 ou plus récent."
+          }
+        }
+      ],
+      "date": "2026-12-01"
+    },
     {
       "version": "0.20",
       "tagline": {

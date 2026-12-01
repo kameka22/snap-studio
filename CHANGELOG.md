@@ -11,6 +11,8 @@ with its packages for macOS, Windows and Linux. What comes next:
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-01
+
 ### Added
 - **Settings from Snapmaker Orca 2.4.1 in the slice sheet**: top and bottom
   paint penetration layers (Surfaces), the minimum support contact area
@@ -926,7 +928,8 @@ with its packages for macOS, Windows and Linux. What comes next:
 - First public version: a 3MF browser with thumbnails, Prepare, built-in
   slicing, packages for macOS, Windows and Linux, automatic updates.
 
-[Unreleased]: https://github.com/kameka22/snap-studio/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/kameka22/snap-studio/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/kameka22/snap-studio/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/kameka22/snap-studio/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/kameka22/snap-studio/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/kameka22/snap-studio/compare/v0.17.1...v0.18.0

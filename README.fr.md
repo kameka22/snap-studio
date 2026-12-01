@@ -172,10 +172,13 @@ intégré.
 
 Des matériaux qui n'adhèrent pas entre eux sur un même plateau, sans tour d'amorçage qui se décolle.
 
-- Une tour unique empile tous les matériaux ; s'ils n'adhèrent pas entre
-  eux, elle peut se décoller. Sous **Tour d'amorçage**, choisissez **Par
-  matériau** plutôt que **Une tour** : de petits piliers, un par groupe de
-  matériaux qui adhèrent, avec un anneau par tête (ou un pilier par tête).
+- Avec Snapmaker Orca 2.4.2 (Snap Studio 0.21), la tour unique donne à
+  chaque type de matériau son propre bloc, et Snap Studio imprime sa paroi
+  extérieure dans l'un d'eux : les matériaux qui n'adhèrent pas ne se
+  touchent jamais. Sous **Tour
+  d'amorçage**, vous pouvez toujours choisir **Par matériau** plutôt que
+  **Une tour** : de petits piliers, un par groupe de matériaux qui adhèrent,
+  avec un anneau par tête (ou un pilier par tête).
 - Proposé seulement quand deux matériaux du plateau n'adhèrent pas entre
   eux, et dans l'alerte de tour de la fenêtre de découpe ; la tour unique
   reste le choix par défaut.
@@ -241,7 +244,7 @@ de fichier.
 
 <img align="right" width="40%" hspace="12" src="docs/screenshots/slicing.png" alt="La fenêtre de découpe, en Essentiel" />
 
-Le moteur Snapmaker Orca, intégré : inutile d'installer Snapmaker Orca.
+Le moteur Snapmaker Orca (2.4.2), intégré : inutile d'installer Snapmaker Orca.
 
 - L'imprimante, le plateau et la qualité à gauche, les ajustements à
   droite, les quatre têtes de la U1 et les couleurs du modèle en dessous.
