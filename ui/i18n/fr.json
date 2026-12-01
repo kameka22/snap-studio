@@ -1,4 +1,8 @@
 {
+  "community.title": "Soutenir Snap Studio",
+  "community.contest": "Snap Studio participe à la phase 2 du Snapmaker Innovation Fund, qui soutient les projets de la communauté.",
+  "community.star": "Mettre une étoile sur GitHub",
+  "community.forum": "Commenter le sujet du concours",
   "lang.label": "Langue",
   "lang.sub": "Menus, messages, dates et nombres suivent cette langue",
   "common.cancel": "Annuler",

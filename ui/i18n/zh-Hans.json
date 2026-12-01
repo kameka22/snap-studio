@@ -1,4 +1,8 @@
 {
+  "community.title": "支持 Snap Studio",
+  "community.contest": "Snap Studio 正在参加支持社区项目的 Snapmaker 创新基金第二期。",
+  "community.star": "在 GitHub 上加星",
+  "community.forum": "在竞赛主题下留言",
   "lang.label": "语言",
   "lang.sub": "菜单、消息、日期和数字都使用此语言",
   "common.cancel": "取消",

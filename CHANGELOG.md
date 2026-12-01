@@ -17,6 +17,7 @@ with its packages for macOS, Windows and Linux. What comes next:
   choose Combine (toolbar or right-click) to make them one multipart object,
   each part in its place with its colours, heads and painting. Undo brings
   the originals back.
+- A one-time invitation to support Snap Studio on GitHub and the Snapmaker forum, also available in Settings → About (#118).
 - **Design with AI for free, with no key** (#120): Create now runs on
   OpenCode's free models by default. Snap Studio installs OpenCode itself, in
   one click, on macOS, Windows and Linux, for its own use only.

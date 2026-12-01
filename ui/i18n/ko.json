@@ -1,4 +1,8 @@
 {
+  "community.title": "Snap Studio 응원하기",
+  "community.contest": "Snap Studio는 커뮤니티 프로젝트를 지원하는 Snapmaker Innovation Fund 2단계에 참여하고 있습니다.",
+  "community.star": "GitHub에서 별 주기",
+  "community.forum": "콘테스트 게시글에 댓글 남기기",
   "lang.label": "언어",
   "lang.sub": "메뉴, 메시지, 날짜와 숫자가 이 언어로 표시됩니다",
   "common.cancel": "취소",

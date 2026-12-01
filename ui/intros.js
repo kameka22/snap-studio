@@ -30,6 +30,20 @@
    `SNAP_PREVIEW_NOTICES=1` (debug builds, lib.rs notices_preview) shows
    the notice at every start with every entry, applying nothing. */
 
+const COMMUNITY_LINKS = {
+  star: "https://github.com/kameka22/snap-studio",
+  forum: "https://forum.snapmaker.com/t/snap-studio-the-desktop-workshop-for-the-snapmaker-u1-from-file-to-print/43847",
+};
+const COMMUNITY_SEEN = "snapstudio.communitySupportSeen";
+
+function communityOpen(link) {
+  invoke("plugin:opener|open_url", { url: COMMUNITY_LINKS[link] }).catch((err) => toast(String(err), true));
+}
+
+document.querySelectorAll("[data-community]").forEach((button) => {
+  button.onclick = () => communityOpen(button.dataset.community);
+});
+
 const INTROS = [
   {
     // The AI through OpenCode (0.22): what changed, and the setup kept as
@@ -71,6 +85,25 @@ const INTROS = [
     build: (host) => anCountBuild(host, { titleId: host.id + "-title" }),
     enter: (host) => (host.querySelector("[data-an-on]").checked = AN.status?.enabled !== false),
     apply: (host) => anAnswer(anCountOn(host)),
+  },
+  {
+    id: "community",
+    available: () => true,
+    seen: () => localStorage.getItem(COMMUNITY_SEEN) === "1",
+    build: (host) => {
+      host.innerHTML = `
+        <h1 id="${host.id}-title">${esc(tr("community.title"))}</h1>
+        <p class="w-lead">${esc(tr("community.contest"))}</p>
+        <p>
+          <button type="button" class="btn" data-support="star">${esc(tr("community.star"))}</button>
+          <button type="button" class="btn" data-support="forum">${esc(tr("community.forum"))}</button>
+        </p>`;
+      host.querySelectorAll("[data-support]").forEach((button) => {
+        button.onclick = () => communityOpen(button.dataset.support);
+      });
+    },
+    enter: () => {},
+    apply: () => localStorage.setItem(COMMUNITY_SEEN, "1"),
   },
 ];
 
