@@ -1969,6 +1969,11 @@ fn handle_mesh(uri: &str) -> Response<Vec<u8>> {
     let Some(path) = query_param(uri, "p") else {
         return fail(400, "missing path");
     };
+    // A file moved or deleted since it was put on the plate: 410, so that
+    // Prepare can say so and offer to remove its objects.
+    if !Path::new(&path).exists() {
+        return fail(410, "file not found");
+    }
     // Beyond this, display gets heavy without gaining readability: the loader
     // then samples the triangles.
     let budget: usize = query_param(uri, "b").and_then(|s| s.parse().ok()).unwrap_or(900_000).clamp(10_000, 3_000_000);
@@ -2450,6 +2455,21 @@ mod tests {
         assert!(Response::builder().header("X-Error", msg).body(()).is_err(), "raw: refused by http");
         assert_eq!(header_text(msg), "line one line two  é");
         assert!(Response::builder().header("X-Error", header_text(msg)).body(()).is_ok());
+    }
+
+    /// A plate object whose file is gone answers 410, which Prepare tells
+    /// apart from an unreadable mesh (422).
+    #[test]
+    fn a_missing_mesh_file_is_gone() {
+        let dir = std::env::temp_dir().join(format!("snapstudio-mesh-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let gone = dir.join("gone.3mf");
+        let bad = dir.join("bad.3mf");
+        std::fs::write(&bad, b"not a zip").unwrap();
+        let uri = |p: &Path| format!("mesh://localhost/b?p={}&i=0", urlencoding::encode(&p.to_string_lossy()));
+        assert_eq!(handle_mesh(&uri(&gone)).status(), 410);
+        assert_eq!(handle_mesh(&uri(&bad)).status(), 422);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The interface every build bundles names nothing of the simulator:

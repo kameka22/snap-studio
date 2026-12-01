@@ -1292,6 +1292,31 @@ G1 X100.001 Y100 Z9.87 E2
         assert_eq!(ext, vec![(0, 85.0), (1, 50.0)], "the start line on layer 0, the first layer on 1");
     }
 
+    /// Without any layer marker (a bare G-code), each Z rise opens a layer.
+    /// A retraction or a feed-rate change before the first Z sets no height,
+    /// so the first printed layer stays layer 0.
+    #[test]
+    fn without_markers_layers_follow_the_z_rises() {
+        let g = "G90\nM83\nG1 E-1 F1800\nG1 F3000\nG1 Z0.2\nG1 X10 Y0 E1\nG1 X10 Y10 E1\n\
+G1 Z0.4\nG1 X0 Y10 E1\nG1 E-1\nG1 X0 Y0\nG1 E1\nG1 Z0.6\nG1 X10 Y0 E1\n";
+        let d = parse(g.as_bytes()).unwrap();
+        let ext: Vec<(u16, f32, f32)> = d.segs.iter().filter(|s| !s.travel).map(|s| (s.layer, s.b[0], s.b[1])).collect();
+        assert_eq!(ext, vec![(0, 10.0, 0.0), (0, 10.0, 10.0), (1, 0.0, 10.0), (2, 10.0, 0.0)]);
+        assert_eq!(d.layers, 2, "three layers");
+    }
+
+    /// Cura numbers its layers itself (`;LAYER:n`): a retraction before the
+    /// first one changes nothing.
+    #[test]
+    fn cura_layer_numbers_win_over_z() {
+        let g = "M83\nG1 E-5 F2700\nG0 Z5\n;LAYER_COUNT:2\n;LAYER:0\nG0 X0 Y0 Z0.2\nG1 X10 Y0 E1\n\
+;LAYER:1\nG0 Z0.4\nG1 X10 Y10 E1\n";
+        let d = parse(g.as_bytes()).unwrap();
+        let ext: Vec<u16> = d.segs.iter().filter(|s| !s.travel).map(|s| s.layer).collect();
+        assert_eq!(ext, vec![0, 1]);
+        assert_eq!(d.meta.total_layers, Some(2));
+    }
+
     /// Parses a real G-code and writes the preview, for visual checking.
     #[test]
     fn dump_real_gcode() {

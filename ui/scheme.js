@@ -40,6 +40,7 @@ async function fetchScheme(scheme, rest, { windows = IS_WINDOWS, fetchFn = fetch
     }
     if (r.ok) return await r.arrayBuffer();
     last = new Error(r.headers.get("X-Error") || t("err.http_status", { status: r.status }));
+    last.status = r.status;
     if (r.status !== 404) throw last;
   }
   throw last || new Error(t("err.protocol_unavailable"));

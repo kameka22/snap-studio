@@ -162,7 +162,7 @@ function prTowerKey(heads = prTowerHeads().size) {
   return ptSizeKey(parts, [heads, p?.machine, p?.process, settings, prTowerMaterials()]);
 }
 
-/* What the heads' materials change in the tower (Snapmaker Orca 2.4.1):
+/* What the heads' materials change in the tower (Snapmaker Orca 2.4.1 and 2.4.2):
    its blocks, one per adhesiveness category (spoolcheck.js spCategory; a
    material without one goes to the engine's default, 100), and the largest
    least purge of their filaments. */

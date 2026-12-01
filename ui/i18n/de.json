@@ -2873,5 +2873,8 @@
   "hz.import.summary": {"one": "{n} Farbwechsel, Schichten {lh} mm, erste {first} mm", "other": "{n} Farbwechsel, Schichten {lh} mm, erste {first} mm"},
   "hz.import.infill": "Füllung 100 %, wie die Beschreibung verlangt",
   "slice.heights.multicolour": "Im Modus Nach Höhe druckt jedes Objekt in einer Farbe, die mit der Höhe wechselt: Hier hat ein Objekt mehrere eigene Farben (bemalt oder eine mehrfarbige Datei). Entfernen Sie seine Farben oder wählen Sie einen anderen Farbmodus.",
-  "hz.kept": "Die Farbwechsel dieser Datei wurden nicht übernommen: Die Platte hat bereits eigene. Entfernen Sie diese, um die der Datei zu verwenden."
+  "hz.kept": "Die Farbwechsel dieser Datei wurden nicht übernommen: Die Platte hat bereits eigene. Entfernen Sie diese, um die der Datei zu verwenden.",
+  "prepare.missing_file": "{name}: Datei nicht gefunden ({file}), verschoben oder gelöscht",
+  "prepare.missing_files": "{n} Objekte: Datei nicht gefunden, verschoben oder gelöscht",
+  "prepare.missing_remove": "Von der Platte entfernen"
 }

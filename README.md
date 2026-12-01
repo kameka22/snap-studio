@@ -567,7 +567,7 @@ Settings → Application: nine languages, with their flags and a search.
 |---|---|
 | macOS (Intel and Apple Silicon) | `Snap-Studio_…_macos-universal.dmg` |
 | Windows | `Snap-Studio_…_x64-setup.exe` |
-| Linux | `Snap-Studio_…_amd64.AppImage` (or `.deb`) |
+| Linux | `Snap-Studio_…_amd64.AppImage` (or `.deb`) — slicing needs Ubuntu 24.04, Debian 13 or newer (glibc 2.38) |
 | Linux ARM (Raspberry Pi 4/5…) | `Snap-Studio_…_arm64.AppImage` (or `.deb`) — no slicing engine for ARM yet |
 
 The packages are not signed by Apple or Microsoft yet. First launch on
