@@ -239,7 +239,10 @@ const IA_GLYPH = '<svg viewBox="0 0 24 24"><path d="M12 2.5 14 8l5.5 2-5.5 2-2 5
 function iaRenderSide() {
   const box = $("side-ia");
   box.innerHTML = "";
-  for (const c of IA.list) {
+  const ordered = [...IA.list].sort((a, b) =>
+    Number(IA.pinned.has(b.id)) - Number(IA.pinned.has(a.id)) || b.updated_at - a.updated_at
+  );
+  for (const c of ordered.slice(0, 4)) {
     const b = document.createElement("button");
     b.className = "side-item";
     b.dataset.conv = c.id;
@@ -251,6 +254,16 @@ function iaRenderSide() {
     };
     b.oncontextmenu = (e) => iaMenu(c.id, e.clientX, e.clientY);
     box.appendChild(b);
+  }
+  if (ordered.length > 4) {
+    const all = document.createElement("button");
+    all.className = "side-item";
+    all.innerHTML = `<span class="glyph" aria-hidden="true">…</span><span class="lbl">${esc(tr("ia.list.all"))}</span>`;
+    all.onclick = () => {
+      switchView("ia");
+      if (IA.open) iaBack();
+    };
+    box.appendChild(all);
   }
   sideSync();
 }

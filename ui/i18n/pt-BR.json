@@ -1560,6 +1560,7 @@
     "one": "{shown} de {n} conversa",
     "other": "{shown} de {n} conversas"
   },
+  "ia.list.all": "Todas as conversas",
   "ia.list.search": "Buscar conversas",
   "ia.list.kind": "Tipo",
   "ia.list.kind_all": "Todos os tipos",
