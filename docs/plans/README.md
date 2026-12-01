@@ -8,7 +8,7 @@ lists below.
 
 | Plan | Subject | State |
 |---|---|---|
-| [v0.20.md](v0.20.md) | 0.20.0: changelog, What's new, README, site, and the checks before publishing | Docs in [#111](https://github.com/kameka22/snap-studio/pull/111): version **0.20.0**, What's new `current` **0.20**, colours by height first. The release itself is published by `scripts/release.sh` |
+| [v0.21.md](v0.21.md) | 0.21.0: changelog, What's new, README, site, and the checks before publishing | Docs in [#115](https://github.com/kameka22/snap-studio/pull/115): version **0.21.0**, What's new `current` **0.21**, Snapmaker Orca 2.4.2 only, the rest as fixes. The release itself is published by `scripts/release.sh` |
 
 ## In progress
 
@@ -20,7 +20,7 @@ lists below.
 | [prime-tower-per-material.md](prime-tower-per-material.md) | One prime tower per material: pillars per group of materials that bond (concentric rings, one per head), engine tower off, list order | Implemented in draft PR [#37](https://github.com/kameka22/snap-studio/pull/37); checks on the U1 left (see the plan) |
 | [languages.md](languages.md) | German, Spanish, Brazilian Portuguese and Italian (wave 1); Japanese, Simplified Chinese and Korean next (wave 2); Weblate for review | Wave 1 implemented in draft PR [#72](https://github.com/kameka22/snap-studio/pull/72) |
 | [printer-files-multi-delete.md](printer-files-multi-delete.md) | Printer files: right-click → Delete on picked files deletes them all and keeps the other picks; Ctrl/Cmd and Shift-click picking outside Select mode | Merged in [#84](https://github.com/kameka22/snap-studio/pull/84), in 0.18.0; checks on a printer left (see the plan) |
-| [engine-orca-2.4.1.md](engine-orca-2.4.1.md) | Bundled engine Snapmaker Orca 2.4.0 → 2.4.1, then 2.4.2: the engine's prime tower in blocks per adhesiveness category (vs #35's warning and #37's pillars), changed defaults, U1 profile changes, 3MF compatibility | Implemented in draft PR [#86](https://github.com/kameka22/snap-studio/pull/86); engine release (kameka22), D2 and a real U1 print left |
+| [engine-orca-2.4.1.md](engine-orca-2.4.1.md) | Bundled engine Snapmaker Orca 2.4.0 → 2.4.1, then 2.4.2: the engine's prime tower in blocks per adhesiveness category (vs #35's warning and #37's pillars), changed defaults, U1 profile changes, 3MF compatibility | Merged in [#86](https://github.com/kameka22/snap-studio/pull/86), engine release `engine-orca-2.4.2` published, in 0.21.0; a real U1 print left |
 
 ## Planned
 

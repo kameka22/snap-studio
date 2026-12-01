@@ -144,9 +144,9 @@ No cloud and no account: everything goes over the LAN to the U1's own **Moonrake
 
 ## 5. Tests and CI
 
-- **Rust**: `cargo test --lib` gives **369 passed, 0 failed, 33 ignored** (the ignored tests need a local Snapmaker Orca or the engine). Several tests run against a small fake Moonraker on `127.0.0.1`, for file listing, deletion permissions and sharing. Another test checks that the print-start request matches Snapmaker Orca's. With the printer simulator, `cargo test --lib --features sim` gives **401 passed**, 34 ignored: the printer code against simulated U1s, on a virtual clock. Counted on 2026-11-15 by the CI (Linux) on `main` at `2ee123d`, the 0.20.0 tree.
-- **Interface logic**: **32 Node test scripts** (`scripts/test-*.js`, 4,012 lines) cover Prepare, towers and pillars, virtual heads, the spool check, Prints, the camera, Control, bed mesh, printer files and their picking, files attached to an AI message, the 3D printer model, themes, Snappy, the introductions and colours by height. All passed on that same run.
-- **Translations**: `scripts/check-i18n.py` checks the 9 catalogs, with 2,624 keys each and 100 % coverage.
+- **Rust**: `cargo test --lib` gives **377 passed, 0 failed, 34 ignored** (the ignored tests need a local Snapmaker Orca or the engine). Several tests run against a small fake Moonraker on `127.0.0.1`, for file listing, deletion permissions and sharing. Another test checks that the print-start request matches Snapmaker Orca's. With the printer simulator, `cargo test --lib --features sim` gives **409 passed**, 35 ignored: the printer code against simulated U1s, on a virtual clock. Counted on 2026-12-01 by the CI (Linux) on `main` at `42c6ba1`, the 0.21.0 tree.
+- **Interface logic**: **32 Node test scripts** (`scripts/test-*.js`, 4,172 lines) cover Prepare, towers and pillars, virtual heads, the spool check, Prints, the camera, Control, bed mesh, printer files and their picking, files attached to an AI message, the 3D printer model, themes, Snappy, the introductions and colours by height. All passed on that same run.
+- **Translations**: `scripts/check-i18n.py` checks the 9 catalogs, with 2,626 keys each and 100 % coverage.
 - **CI** (GitHub Actions): `test.yml` runs both jobs, "Rust unit tests" (with and without the simulator) and "Interface logic and catalogs", on every pull request and every push to `main`. `build.yml` (started by hand) builds the release for macOS (universal), Windows x64 and Linux amd64/arm64, signs the update packages and publishes `latest.json` for the updater; it fails if a release binary carries the printer simulator or its server. `engine.yml` repackages each Snapmaker Orca version and runs a **real test slice** on every platform before publishing; if one platform fails, nothing is published. `pages.yml` deploys the website.
 
 ## 6. Documentation and languages
@@ -198,6 +198,10 @@ A welcome assistant then sets up the language, the models folder, the U1 on your
 ## 9. Development log
 
 Since 2026-10-28, the opening of the Snapmaker Innovation Fund Phase 2. Updated with each release; full details are in the [CHANGELOG](../CHANGELOG.md).
+
+**0.21.0, 2026-12-01** ([#115](https://github.com/kameka22/snap-studio/pull/115))
+- The engine moves to Snapmaker Orca 2.4.2 ([#86](https://github.com/kameka22/snap-studio/pull/86)): the prime tower in blocks per adhesiveness category, with its outer wall in one material on plates whose materials don't bond, Prepare's tower estimate measured against it, the new settings in the slice sheet, the renamed U1 filament profiles found under their new names, and the preview's layer count with the new start G-code. Engine packages for Linux and Windows ([#112](https://github.com/kameka22/snap-studio/pull/112), [#113](https://github.com/kameka22/snap-studio/pull/113)).
+- Fixes ([#114](https://github.com/kameka22/snap-studio/pull/114)): a plate object whose model file is gone says so until it leaves the plate, with a button to remove it; the Linux requirement (glibc 2.38) in the download table.
 
 **0.20.0, 2026-11-15** ([#111](https://github.com/kameka22/snap-studio/pull/111))
 - Colours by height (HueForge): the engine side and the preview's layer marks ([#102](https://github.com/kameka22/snap-studio/pull/102)), then Prepare's « By height » mode, the HueForge 3MF import with each colour matched to the closest loaded spool, and the file's settings taken over by the slice sheet ([#103](https://github.com/kameka22/snap-studio/pull/103)).

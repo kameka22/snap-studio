@@ -152,10 +152,11 @@ Two spools, one new color: Snapmaker Orca's *Full Spectrum*, built in.
 
 Different materials that do not bond with each other on one plate, without a prime tower that comes off.
 
-- A single tower stacks every material; where they do not bond, it can come
-  off. Under **Prime tower**, choose **Per material** instead of **One
-  tower**: small pillars, one per group of materials that bond, with one
-  ring per head (or one pillar per head).
+- Since Snapmaker Orca 2.4.2, the single tower gives each kind of material
+  its own block, with an outer wall in one of them, so materials that do not
+  bond never meet. Under **Prime tower**, you can still choose **Per
+  material** instead of **One tower**: small pillars, one per group of
+  materials that bond, with one ring per head (or one pillar per head).
 - Offered only when two of the plate's materials do not bond, and on the
   slice sheet's tower warning; the single tower stays the default.
 - Placed in a free spot and moved one by one; sizes are automatic. Rebuilt
@@ -214,7 +215,7 @@ serial number, an IP address, a hostname or a file path.
 
 <img align="right" width="40%" hspace="12" src="docs/screenshots/slicing.png" alt="The slice sheet, in Basic" />
 
-The Snapmaker Orca engine, built in: you do not need Snapmaker Orca installed.
+The Snapmaker Orca engine (2.4.2), built in: you do not need Snapmaker Orca installed.
 
 - Printer, plate and quality on the left, the adjustments on the right, the
   U1's four heads and the model's colors below.
