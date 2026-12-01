@@ -22,7 +22,7 @@ assert.deepStrictEqual(T.ptState({ heads: 0, on: true }), { show: false, reason:
 assert.deepStrictEqual(T.ptState({ heads: 3, on: true, sequence: "by object" }), { show: false, reason: "by_object" });
 assert.deepStrictEqual(T.ptState({ heads: 1, on: false, sequence: "by object" }).reason, "single", "the first reason");
 
-// Estimate, against real Snapmaker Orca 2.4.1 slices (slice.rs
+// Estimate, against real Snapmaker Orca 2.4.2 slices (slice.rs
 // engine_tower_sizes: 0.4 nozzle, 0.20mm Standard, 10 mm cubes, one per
 // head): never smaller than the real box, within about a line per tool
 // change. A plain wall without brim is exactly the tower's width.
@@ -43,13 +43,16 @@ for (const [heads, layer, width, volume, real] of [
   fits(e.d, real, heads - 1, `depth, ${heads} heads, ${layer} mm, ${width} mm wide, ${volume} mm³`);
   assert.deepStrictEqual([e.x0, e.y0, e.h], [0, 0, 10]);
 }
-// Several categories (2.4.1's blocks): one more tool change's worth of
-// depth, whatever their number; PETG's least purge (50 mm³) over 45.
+// Several categories (the blocks since 2.4.1): one more tool change's
+// worth of depth, whatever their number. Since 2.4.2 the U1's PETG no
+// longer sets a least purge of its own (2.4.1: 50 mm³), so the prime
+// volume (45) decides, as for PLA. The same one-category plates measure
+// the same on 2.4.1 and 2.4.2.
 for (const [mats, heads, categories, real] of [
-  ["PLA+PETG", 2, 2, 17.3], ["PLA+PLA+PETG", 3, 2, 26.3], ["PLA+PETG+TPU", 3, 3, 27.5],
-  ["PLA+PLA+PETG+PETG", 4, 2, 35.3], ["PLA+PETG+PETG+PETG", 4, 2, 37.7],
+  ["PLA+PETG", 2, 2, 16.1], ["PLA+PLA+PETG", 3, 2, 25.1], ["PLA+PETG+TPU", 3, 3, 26.3],
+  ["PLA+PLA+PETG+PETG", 4, 2, 32.9], ["PLA+PETG+PETG+PETG", 4, 2, 34.1],
 ]) {
-  fits(rect(heads, 0.2, 40, 45, { categories, purge: 50 }).d, real, heads, `depth, ${mats}`);
+  fits(rect(heads, 0.2, 40, 45, { categories }).d, real, heads, `depth, ${mats}`);
 }
 // More heads, more volume, thinner layers, a narrower tower, a second
 // category, a larger least purge: deeper.
@@ -72,8 +75,9 @@ const u1 = (heads, volume, more = {}) => T.ptEstimate({ heads, volume, width: 35
 for (const [what, heads, volume, more, w, d] of [
   ["2 heads", 2, 45, {}, 37.84, 37.22], ["3 heads", 3, 45, {}, 45.34, 44.99], ["4 heads", 4, 45, {}, 50.8, 50.4],
   ["2 heads, 15 mm³", 2, 15, {}, 29.02, 28.05], ["4 heads, 15 mm³", 4, 15, {}, 37.8, 37.8], ["4 heads, 30 mm³", 4, 30, {}, 45.34, 44.99],
-  ["PLA+PETG", 2, 45, { categories: 2, purge: 50 }, 45.84, 44.98], ["PLA+PETG+TPU", 3, 45, { categories: 3, purge: 50 }, 52.8, 52.2],
-  ["PLA+PETG+PETG+PETG", 4, 45, { categories: 2, purge: 50 }, 58.34, 57.6],
+  ["PLA+PETG", 2, 45, { categories: 2 }, 45.34, 44.99], ["PLA+PLA+PETG", 3, 45, { categories: 2 }, 51.31, 51.6],
+  ["PLA+PETG+TPU", 3, 45, { categories: 3 }, 52.32, 51.0], ["PLA+PLA+PETG+PETG", 4, 45, { categories: 2 }, 56.29, 54.6],
+  ["PLA+PETG+PETG+PETG", 4, 45, { categories: 2 }, 56.8, 55.8],
 ]) {
   const e = u1(heads, volume, more);
   assert.ok(e.w >= w - 0.5 && e.w <= w + 5.5, `rib width, ${what}: ${e.w} vs ${w}`);

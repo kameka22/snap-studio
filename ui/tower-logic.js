@@ -30,15 +30,16 @@ const PT_C = 1 - Math.PI / 4;
    the depth (Orca's PartPlate::estimate_wipe_tower_size and
    Print::wipe_tower_data do the same with Bambu's tower). A tool change
    purges at least each filament's minimal purge (`purge`, the largest of
-   the plate's; Print.cpp effective_wipe_tower_volume, 2.4.1). Since 2.4.1
-   the tower has a block per adhesiveness category: with `categories` ≥ 2,
-   one more tool change's worth of depth, whatever their number. A rib wall
+   the plate's; Print.cpp effective_wipe_tower_volume, 2.4.1; on 2.4.2 the
+   U1's filaments set none, so the prime volume decides). Since 2.4.1 the
+   tower has a block per adhesiveness category: with `categories` ≥ 2, one
+   more tool change's worth of depth, whatever their number. A rib wall
    makes the tower a square of the same area, its ribs reaching out of the
    corners along the diagonals; since 2.4.1 the engine shifts it so that
    only the brim reaches out of the corner. Calibrated on Snapmaker Orca
-   2.4.1 slices (engine_tower_sizes): never smaller than the real box,
-   within a line per tool change, the rib box a little wide (on the safe
-   side). null below two heads. */
+   2.4.1 slices and checked again on 2.4.2's (engine_tower_sizes): never
+   smaller than the real box, within a line per tool change, the rib box a
+   little wide (on the safe side). null below two heads. */
 function ptEstimate({
   heads = 2, height = 0, layer = 0.2, width = 60, volume = 45, brim = 3, nozzle = 0.4,
   wall = "rectangle", ribWidth = 8, ribExtra = 8, spacing = 1.2, categories = 1, purge = 0,
