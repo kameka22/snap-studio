@@ -54,7 +54,8 @@ with its packages for macOS, Windows and Linux. What comes next:
 ### Fixed
 - **A model file moved or deleted**: an object on the plate whose file is gone
   now says so, with a button that takes it off the plate (undoable), instead
-  of a generic "can't read" message.
+  of a generic "can't read" message. The message stays as long as such an
+  object is on the plate.
 
 ## [0.20.0] — 2026-11-15
 

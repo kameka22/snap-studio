@@ -860,6 +860,8 @@ body:has(#view-prepare:not(.hidden) #p-loading:not(.hidden)) .toasts { top: calc
 body:has(#view-prepare:not(.hidden)) .toast { animation-name: pop-down; }
 body:has(#view-prepare:not(.hidden)) .toast.out { transform: translateY(-12px); }
 @keyframes pop-down { from { opacity: 0; transform: translateY(-12px); } }
+/* A Prepare message that stays (a missing file): hidden in the other views. */
+body:not(:has(#view-prepare:not(.hidden))) .toast.prep-only { display: none; }
 
 #sentinel { height: 1px; }
 

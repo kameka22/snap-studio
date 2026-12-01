@@ -118,12 +118,37 @@ const prStored = ({ id, name, path, item, piece, pos, rot, scale, size, plate, e
   id, name, path, item, piece, pos, rot, scale, size, plate, extruders, heads, pick, cv, free, hc, hcl,
 });
 
+/* Objects whose file was moved or deleted since they were put on the
+   plate: one message for all of them, with a button that takes them off
+   the plate (undoable). It stays as long as one of them is on the plate:
+   gone with them (the button, Delete, an emptied plate), back with an
+   undo, and its count follows. A file found again (its mesh read) leaves
+   the list. */
+const PRM = { paths: new Set(), timer: 0, toast: null };
+function prMissingSync() {
+  if (!PRM.paths.size && !PRM.toast) return;
+  const gone = PR.objects.filter((x) => PRM.paths.has(x.path));
+  if (!gone.length) {
+    PRM.paths.clear();
+    PRM.toast?.close();
+    PRM.toast = null;
+    return;
+  }
+  const file = String(gone[0].path).split(/[\\/]/).pop();
+  const msg = gone.length === 1 ? tr("prepare.missing_file", { name: gone[0].name, file }) : tr("prepare.missing_files", { n: gone.length });
+  if (PRM.toast) PRM.toast.text(msg);
+  else {
+    PRM.toast = toast(msg, true, { label: tr("prepare.missing_remove"), run: () => ((PRM.toast = null), prRemoveMissing(new Set(PRM.paths))) }, { sticky: true, cls: "prep-only" });
+  }
+}
+
 function prSave() {
   const objects = PR.objects.map(prStored);
   localStorage.setItem("snapstudio.plate", JSON.stringify({ objects, nextId: PR.nextId, colourHeads: PR.colourHeads, hz: PR.hz, hzFrom: PR.hzFrom, tower: prTowerStored(), smoothMix: vhSmoothOn(PR) }));
   prStatus();
   prPruneMeshes();
   prHintRefresh();
+  prMissingSync();
 }
 
 /* Smooth mix for the plate's virtual heads (the slice sheet's switch):
@@ -435,22 +460,12 @@ async function prLoadMesh(o) {
    not leave the object invisible (yet selectable) for the session. */
 const prMeshRetry = (m) => !!m.failed && Date.now() - m.at > 5000;
 
-/* Objects whose file was moved or deleted since they were put on the
-   plate: one message for all of them (a 3MF's objects fail together),
-   with a button that takes them off the plate (undoable). */
-const PRM = { paths: new Set(), timer: 0 };
+/* An object whose file was found missing (a 3MF's objects fail together):
+   its path joins the others, and the message follows shortly. */
 function prMissingFile(o) {
   PRM.paths.add(o.path);
   clearTimeout(PRM.timer);
-  PRM.timer = setTimeout(() => {
-    const paths = new Set(PRM.paths);
-    PRM.paths.clear();
-    const gone = PR.objects.filter((x) => paths.has(x.path));
-    if (!gone.length) return;
-    const file = String(gone[0].path).split(/[\\/]/).pop();
-    const msg = gone.length === 1 ? tr("prepare.missing_file", { name: gone[0].name, file }) : tr("prepare.missing_files", { n: gone.length });
-    toast(msg, true, { label: tr("prepare.missing_remove"), run: () => prRemoveMissing(paths) });
-  }, 100);
+  PRM.timer = setTimeout(prMissingSync, 100);
 }
 
 function prRemoveMissing(paths) {
@@ -497,6 +512,8 @@ async function prLoadMeshNow(o) {
     else toast(tr("prepare.bad_mesh", { name: o.name }) + (why ? ` (${why})` : ""), true);
     return null;
   }
+  // Its file found again: no longer missing.
+  if (PRM.paths.delete(o.path)) prMissingSync();
   const gl = PR.gl;
   const bufs = [];
   const vao = gl.createVertexArray();

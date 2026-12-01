@@ -314,12 +314,13 @@ document.querySelectorAll(".modal").forEach((m) =>
 const TOAST_OK = '<svg class="ok" viewBox="0 0 24 24"><path d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7z"/></svg>';
 const TOAST_KO = '<svg class="ko" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1 15h-2v-2h2zm0-4h-2V7h2z"/></svg>';
 
-/* Capsule at the bottom of the window, never a button; 2.6 s, 5 s for an error. */
-/* `action`: { label, run } — a button in the toast (Undo…), which then
-   stays longer. */
-function toast(msg, err = false, action = null) {
+/* Capsule at the bottom of the window (the top in Prepare); 2.6 s, 5 s for
+   an error. `action`: { label, run } — a button in the toast (Undo…), which
+   then stays 5 s. With `opts.sticky` it stays until its caller closes it;
+   `opts.cls` adds a class. Returns { close, text(msg) }. */
+function toast(msg, err = false, action = null, opts = {}) {
   const el = document.createElement("div");
-  el.className = "toast" + (err ? " err" : "");
+  el.className = "toast" + (err ? " err" : "") + (opts.cls ? " " + opts.cls : "");
   el.innerHTML = err ? TOAST_KO : TOAST_OK;
   const span = document.createElement("span");
   span.textContent = msg;
@@ -339,7 +340,8 @@ function toast(msg, err = false, action = null) {
     el.appendChild(b);
   }
   $("toasts").appendChild(el);
-  setTimeout(close, err || action ? 5000 : 2600);
+  if (!opts.sticky) setTimeout(close, err || action ? 5000 : 2600);
+  return { close, text: (m) => (span.textContent = m) };
 }
 
 /* ----------------------------------------------------------------- folder */
