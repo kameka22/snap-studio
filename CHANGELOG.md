@@ -12,7 +12,7 @@ with its packages for macOS, Windows and Linux. What comes next:
 ## [Unreleased]
 
 ### Changed
-- The sidebar shows up to four conversations and links to the full list.
+- The sidebar shows up to four conversations and links to the full list (#119).
 
 ## [0.21.0] — 2026-12-01
 
