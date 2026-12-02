@@ -20,6 +20,11 @@ with its packages for macOS, Windows and Linux. What comes next:
   Advanced options (welcome) and Settings → AI. Sign-in opens the provider's
   page in the sign-in window; an API key is only the last resort. Each
   OpenCode conversation can switch models, within its original provider, from the chat.
+- **Google and Ollama providers** (#120): Google (Gemini) with an API key,
+  and Ollama's local models with no account, as soon as Ollama runs on this
+  computer.
+- **Provider logos**: in Settings → AI, in the conversations list instead of
+  the provider's tag, and in the chat's model picker.
 
 ### Changed
 - The sidebar shows up to four conversations and links to the full list (#119).

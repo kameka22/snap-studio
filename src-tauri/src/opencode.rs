@@ -125,6 +125,74 @@ pub fn models() -> Result<Vec<String>> {
     Ok(parse_models(&run(&["models"], None)?))
 }
 
+/// Ollama on this computer, where OpenCode looks for it (its built-in
+/// `ollama` provider, no configuration needed).
+const OLLAMA: &str = "http://127.0.0.1:11434";
+/// A model of Ollama OpenCode does not know yet: asked again this many
+/// times, this long apart, while OpenCode discovers it.
+const OLLAMA_SELECT_TRIES: u32 = 3;
+const OLLAMA_SELECT_WAIT: Duration = Duration::from_secs(1);
+
+/// Ollama's models, as OpenCode names them (`ollama/<model>`): those that
+/// chat and call tools, without which a conversation can neither write nor
+/// export (OpenCode itself also lists those without tools). Asked here
+/// because OpenCode discovers them in the background: a one-shot `opencode
+/// models` may exit before. None when Ollama is not running.
+pub async fn ollama_models() -> Vec<String> {
+    let Ok(client) = reqwest::Client::builder().timeout(Duration::from_secs(3)).build() else {
+        return vec![];
+    };
+    let tags = match client.get(format!("{OLLAMA}/api/tags")).send().await.and_then(|r| r.error_for_status()) {
+        Ok(r) => r.json::<Value>().await.unwrap_or_default(),
+        Err(_) => return vec![],
+    };
+    // Each model's capabilities, asked all at once.
+    let mut shows = tokio::task::JoinSet::new();
+    for name in ollama_tag_names(&tags) {
+        let client = client.clone();
+        shows.spawn(async move {
+            let show = client.post(format!("{OLLAMA}/api/show")).json(&json!({ "model": name })).send().await.and_then(|r| r.error_for_status()).ok()?;
+            ollama_usable(&show.json::<Value>().await.ok()?).then(|| format!("ollama/{name}"))
+        });
+    }
+    let mut out: Vec<String> = shows.join_all().await.into_iter().flatten().collect();
+    out.sort();
+    out
+}
+
+/// The model names of Ollama's `/api/tags`, sorted.
+fn ollama_tag_names(tags: &Value) -> Vec<String> {
+    let mut names: Vec<String> = tags["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["model"].as_str().filter(|n| !n.is_empty() && split_model(&format!("ollama/{n}")).is_some()))
+        .map(String::from)
+        .collect();
+    names.sort();
+    names
+}
+
+/// Whether a model of Ollama's `/api/show` chats and calls tools.
+fn ollama_usable(show: &Value) -> bool {
+    let has = |cap: &str| show["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == cap));
+    has("completion") && has("tools")
+}
+
+/// Ollama's models seen by `ollama_models`, from an Ollama model id.
+pub fn is_ollama(model: &str) -> bool {
+    model.starts_with("ollama/")
+}
+
+/// OpenCode's models, Ollama's replaced by those asked of it, sorted.
+pub fn merge_models(mut models: Vec<String>, ollama: Vec<String>) -> Vec<String> {
+    models.retain(|m| !is_ollama(m));
+    models.extend(ollama);
+    models.sort();
+    models.dedup();
+    models
+}
+
 /// Runs an `opencode` command to its end, `input` on its stdin: its output,
 /// or its error output as the error.
 fn run(args: &[&str], input: Option<&str>) -> Result<String> {
@@ -733,8 +801,18 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         }
     }
     let sid = sid.unwrap_or_default();
-    // OpenCode 2 chooses the model as one of the session's options.
-    let set = sess.call("session/set_config_option", json!({ "sessionId": sid, "configId": "model", "value": spec.model }), SETUP_TIMEOUT);
+    // OpenCode 2 chooses the model as one of the session's options. It finds
+    // Ollama's models in the background, maybe not yet: asked again then
+    // (its own retry reloads the catalog without waiting for them).
+    let select = || sess.call("session/set_config_option", json!({ "sessionId": sid, "configId": "model", "value": spec.model }), SETUP_TIMEOUT);
+    let mut set = select();
+    for _ in 0..if is_ollama(&spec.model) { OLLAMA_SELECT_TRIES } else { 0 } {
+        if set.is_ok() {
+            break;
+        }
+        std::thread::sleep(OLLAMA_SELECT_WAIT);
+        set = select();
+    }
     if let Err(e) = set {
         fail(format!("OpenCode could not select model {}: {e}", spec.model));
         return close_session(&sess);
@@ -919,6 +997,21 @@ pub fn close_all() {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn ollama_models_are_those_with_tools_as_opencode_names_them() {
+        let tags = json!({ "models": [{ "model": "qwen3:8b" }, { "model": "" }, { "model": "llama3.2:latest" }, { "model": "bad name" }] });
+        assert_eq!(ollama_tag_names(&tags), vec!["llama3.2:latest", "qwen3:8b"]);
+        assert_eq!(ollama_tag_names(&json!({})), Vec::<String>::new());
+        assert!(ollama_usable(&json!({ "capabilities": ["completion", "tools"] })));
+        assert!(!ollama_usable(&json!({ "capabilities": ["completion"] })), "no tools: nothing written, nothing exported");
+        assert!(!ollama_usable(&json!({ "capabilities": ["embedding"] })));
+        assert!(!ollama_usable(&json!({})));
+        // OpenCode's own Ollama models (tools or not) give way to ours.
+        let merged = merge_models(vec!["opencode/big-pickle".into(), "ollama/gemma:2b".into()], vec!["ollama/qwen3:8b".into(), "ollama/a:1".into()]);
+        assert_eq!(merged, vec!["ollama/a:1", "ollama/qwen3:8b", "opencode/big-pickle"]);
+    }
+
 
     #[test]
     fn a_key_is_imported_as_opencode_exports_it() {
@@ -1129,6 +1222,7 @@ def out(m):
     sys.stdout.write(json.dumps(m) + "\n"); sys.stdout.flush()
 pending = None
 model = None
+tries = {}
 for line in sys.stdin:
     m = json.loads(line)
     meth, i = m.get("method"), m.get("id")
@@ -1144,7 +1238,8 @@ for line in sys.stdin:
         out({"jsonrpc": "2.0", "id": i, "result": {"sessionId": "ses_new"}})
     elif meth == "session/set_config_option" and m["params"]["configId"] == "model":
         requested = m["params"]["value"]
-        if requested == "openai/unavailable":
+        tries[requested] = tries.get(requested, 0) + 1
+        if requested == "openai/unavailable" or (requested == "ollama/late:1" and tries[requested] < 3):
             out({"jsonrpc": "2.0", "id": i, "error": {"code": -32602, "message": "Model unavailable"}})
         else:
             model = requested
@@ -1255,6 +1350,14 @@ for line in sys.stdin:
         start(spec(Some("old"), "openai/gpt-5"), "again".into(), listener.clone(), Box::new(|_| panic!("no new session"))).unwrap();
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "result"));
         assert_eq!(texts(&got.lock().unwrap()), vec!["pong again @openai/gpt-5"]);
+        close("oc-test");
+        wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
+
+        // An Ollama model OpenCode finds late: asked again until it is there.
+        got.lock().unwrap().clear();
+        start(spec(None, "ollama/late:1"), "local".into(), listener.clone(), Box::new(|_| {})).unwrap();
+        wait_for(&got, |e| e.iter().any(|x| x["type"] == "result"));
+        assert_eq!(texts(&got.lock().unwrap()), vec!["pong local @ollama/late:1"]);
         close("oc-test");
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
 

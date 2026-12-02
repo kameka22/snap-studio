@@ -160,7 +160,13 @@ const iaProviderShort = (c) => {
   const p = iaProviderOf(c);
   return p === "anthropic" ? "Claude" : p === "opencode" ? tr("ai.prov.free_short") : aiProviderName(p);
 };
-const iaProviderBadge = (c) => `<span class="ia-prov" data-provider="${esc(iaProviderOf(c))}" translate="no">${esc(iaProviderShort(c))}</span>`;
+/* Its logo, named in the tooltip; a provider without one keeps its name. */
+const iaProviderBadge = (c) => {
+  const p = iaProviderOf(c), name = esc(iaProviderShort(c)), logo = aiLogo(p);
+  return logo
+    ? `<span class="ia-prov logo" data-provider="${esc(p)}" role="img" title="${name}" aria-label="${name}">${logo}</span>`
+    : `<span class="ia-prov" data-provider="${esc(p)}" translate="no">${name}</span>`;
+};
 /* Where it runs, in words: Claude's engine; OpenCode is always local. */
 const iaWhere = (c) => (iaOnOpenCode(c) ? iaProviderShort(c) : `Claude · ${iaEngineName(c)}`);
 

@@ -239,11 +239,11 @@ function chatAuthFailed() {
   const c = IA.list.find((x) => x.id === CHAT.id);
   const engine = c?.engine || "local";
   // OpenCode: its provider signs in again, through OpenCode; the free
-  // models have no sign-in, Settings say what is wrong.
+  // models and Ollama have no sign-in, Settings say what is wrong.
   const opencode = iaOnOpenCode(c);
   const fix = !opencode
     ? () => authOpen({ engine })
-    : c.agent.provider === "opencode"
+    : !aiHasSignIn(c.agent.provider)
       ? () => aiOpenSettings()
       : () => authOpenOpenCode(c.agent.provider);
   const note = chatDiv("chat-note error", tr(opencode ? "chat.opencode_auth_failed" : "chat.auth_failed"));
@@ -626,7 +626,7 @@ function chatModelFill(c) {
 }
 
 // A button opening the search picker, as the language pickers.
-choiceSelect("chat-model", { pills: 0, pill: true, name: () => tr("chat.model.title"), search: () => tr("ai.model.search") });
+choiceSelect("chat-model", { pills: 0, pill: true, name: () => tr("chat.model.title"), search: () => tr("ai.model.search"), icon: () => (CHAT.conv ? aiLogo(iaProviderOf(CHAT.conv)) : "") });
 $("chat-model").addEventListener("change", (e) => {
   if (!CHAT.id) return;
   const model = e.target.value || null;

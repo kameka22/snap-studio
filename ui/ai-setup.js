@@ -45,7 +45,7 @@ const aiProvider = () => aiProviderDefault({ saved: state.aiProvider, aiModes: s
 const aiUsesOpenCode = () => aiViaOpenCode(aiProvider());
 
 /* A provider by name, for the screens. */
-const AI_PROVIDER_NAMES = { opencode: "OpenCode", openai: "OpenAI", anthropic: "Anthropic", google: "Google", openrouter: "OpenRouter", mistral: "Mistral", groq: "Groq", deepseek: "DeepSeek", xai: "xAI", "github-copilot": "GitHub Copilot" };
+const AI_PROVIDER_NAMES = { opencode: "OpenCode", openai: "OpenAI", anthropic: "Anthropic", google: "Google", openrouter: "OpenRouter", mistral: "Mistral", groq: "Groq", deepseek: "DeepSeek", xai: "xAI", "github-copilot": "GitHub Copilot", ollama: "Ollama" };
 const aiProviderName = (p = aiProvider()) => AI_PROVIDER_NAMES[p] || p;
 
 /* Another provider for new conversations; the existing ones keep theirs.
@@ -115,7 +115,7 @@ const aiEngineReady = (engine) => !!AIS.report?.ready[engine] && aiWantedFor(aiC
 const aiConversationReady = (c) => (c?.agent?.backend === "opencode" ? aiOpenCodeReady(c.agent.provider) : aiEngineReady(c.engine));
 
 /* OpenCode: whether it is installed, and the models of the providers
-   signed in (`opencode models`). */
+   signed in (`opencode models`, Ollama's asked of it). */
 async function aiOpenCodeState() {
   AIS.oc = await invoke("ai_opencode_status").catch(() => null);
   AIS.ocModels = AIS.oc?.path ? await invoke("ia_opencode_models").catch(() => []) : [];
@@ -290,6 +290,7 @@ function aisRowsOpenCode(report) {
       modes: ["local"],
       state: !oc?.path ? "skipped" : aiProviderSignedIn(provider, AIS.ocModels || []) ? "ok" : "signed_out",
       detail: aiProviderName(provider),
+      provider,
     });
   return [...rows, ...aisRows(report, "local").filter((r) => r.key === "python" || r.key === "modules")];
 }
@@ -307,6 +308,7 @@ function aisInstallText() {
 function aisStatus(row, report) {
   const d = row.detail;
   if (row.key === "provider") {
+    if (row.provider === "ollama" && row.state !== "skipped") return tr(row.state === "ok" ? "ai.prov.ollama.ok" : "ai.prov.ollama.off");
     if (row.state === "ok") return tr("ais.provider.ok", { provider: d });
     if (row.state === "skipped") return tr("ais.provider.after_opencode");
   }
@@ -354,6 +356,8 @@ function aisHelp(row, report) {
     case "opencode:unsupported":
       return { text: tr("ais.help.opencode_unsupported"), items: [{ url: "https://opencode.ai/docs/", label: "opencode.ai" }] };
     case "provider:signed_out":
+      if (row.provider === "ollama")
+        return { text: tr("ai.prov.ollama.none"), items: [link(AI_OLLAMA_URL, "ollama.com"), { action: "recheck", label: tr("ais.recheck") }] };
       return {
         text: tr("ais.help.provider", { provider: row.detail }),
         items: [{ action: "oc-auth", label: tr("ais.provider.connect"), primary: true }],
@@ -513,6 +517,8 @@ document.addEventListener("click", async (e) => {
     invoke("ai_opencode_cancel").catch(() => {});
   } else if (b.dataset.action === "oc-auth") {
     authOpenOpenCode(aiProvider());
+  } else if (b.dataset.action === "recheck") {
+    aiCheck(true);
   }
 });
 
@@ -555,8 +561,33 @@ function aiProviderLabel(p = aiChoice() === "off" ? "off" : aiProvider()) {
   return tr("ai.prov.via", { provider: aiProviderName(p) });
 }
 
+/* Ollama, where to get it. */
+const AI_OLLAMA_URL = "https://ollama.com/download";
+
+/* A provider's connection through OpenCode, once installed: its title, what
+   it says and its button. Ollama has no sign-in: its models are there
+   while it runs on this computer. */
+function aiOcConn(p) {
+  const ok = aiProviderSignedIn(p, AIS.ocModels || []);
+  if (p === "ollama") return { ok, title: tr("ai.prov.ollama.k"), sub: tr(ok ? "ai.prov.ollama.ok" : "ai.prov.ollama.none"), button: tr("ais.recheck") };
+  return {
+    ok,
+    title: tr("settings.ai.account", { provider: aiProviderName(p) }),
+    sub: ok ? tr("ais.provider.ok", { provider: aiProviderName(p) }) : tr("ai.prov.connect.sub"),
+    button: tr(ok ? "ai.prov.connect_again" : "ai.prov.connect_go"),
+  };
+}
+/* Whether a provider signs in: the free models and Ollama do not. */
+const aiHasSignIn = (p) => p !== "opencode" && p !== "ollama";
+
+/* Its button: the provider's sign-in, or Ollama looked for again. */
+const aiOcConnect = (p) => (p === "ollama" ? aiCheck(true) : authOpenOpenCode(p));
+
+/* Providers with a card of their own; the others go under "Other provider". */
+const AI_LISTED_PROVIDERS = ["opencode", "openai", "google", "anthropic", "ollama", "off"];
+
 /* Providers offered by name under "Other provider"; any OpenCode id goes. */
-const AI_OTHER_PROVIDERS = ["google", "openrouter", "mistral", "groq", "deepseek", "xai", "github-copilot"];
+const AI_OTHER_PROVIDERS = ["openrouter", "mistral", "groq", "deepseek", "xai", "github-copilot"];
 
 /* The provider choice, into `box`: the provider, its sign-in (the
    provider's page where it has one), and an API key as a last resort.
@@ -568,14 +599,16 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
       <select data-r="provider">
         <option value="opencode">${esc(tr("ai.prov.free"))}</option>
         <option value="openai">OpenAI</option>
+        <option value="google">Google</option>
         <option value="anthropic">${esc(tr("ai.prov.anthropic"))}</option>
+        <option value="ollama">Ollama</option>
         <option value="other">${esc(tr("ai.prov.other"))}</option>
         <option value="off">${esc(tr("ai.prov.off"))}</option>
       </select></div>
     <label class="grow-row" data-r="other-row"><span class="k"><span>${esc(tr("ai.prov.other_id"))}</span><span class="sub">${esc(tr("ai.prov.other_id.sub"))}</span></span>
       <input class="field" data-r="other" list="ai-prov-list-${box.id}" autocomplete="off" spellcheck="false" placeholder="openrouter" />
       <datalist id="ai-prov-list-${box.id}">${AI_OTHER_PROVIDERS.map((p) => `<option value="${p}">${esc(aiProviderName(p))}</option>`).join("")}</datalist></label>
-    <div class="grow-row" data-r="connect-row"><span class="k"><span>${esc(tr("ai.prov.connect"))}</span><span class="sub" data-r="connect-sub"></span></span>
+    <div class="grow-row" data-r="connect-row"><span class="k"><span data-r="connect-k">${esc(tr("ai.prov.connect"))}</span><span class="sub" data-r="connect-sub"></span></span>
       <button type="button" class="btn small" data-r="connect"></button></div>
     <details class="grow-row stack" data-r="key-row"><summary>${esc(tr("ai.prov.key_other"))}</summary>
       <div class="auth-paste-row"><input class="field" type="password" data-r="key" autocomplete="off" spellcheck="false" placeholder="${esc(tr("ai.prov.key"))}" />
@@ -583,11 +616,13 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
   </div>`;
   const q = (r) => box.querySelector(`[data-r="${r}"]`);
   const sel = q("provider"), other = q("other");
-  // Radio cards, as the welcome's choices: each says what it means.
+  // Radio cards, as the welcome's choices: each says what it means, with
+  // the provider's logo.
   segmented(sel, {
     cls: "cards",
     name: () => tr("ai.prov.label"),
-    subs: { opencode: "ai.prov.help.free", openai: "ai.prov.help.opencode", anthropic: "ai.prov.help.anthropic", other: "ai.prov.help.opencode", off: "ai.prov.help.off" },
+    icons: (v) => aiLogo(v, "ai-logo seg-logo"),
+    subs: { opencode: "ai.prov.help.free", openai: "ai.prov.help.opencode", google: "ai.prov.help.opencode", anthropic: "ai.prov.help.anthropic", ollama: "ai.prov.help.ollama", other: "ai.prov.help.opencode", off: "ai.prov.help.off" },
   });
 
   const value = () => {
@@ -600,11 +635,13 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
     const v = value();
     const s = sel.value;
     q("other-row").classList.toggle("hidden", s !== "other");
-    const signIn = !!v && v !== "opencode" && v !== "off";
-    q("connect-row").classList.toggle("hidden", !signIn);
-    q("key-row").classList.toggle("hidden", !signIn || v === "anthropic");
-    if (!signIn) return;
+    // A sign-in, or Ollama's state: neither for the free models nor without AI.
+    const conn = !!v && v !== "opencode" && v !== "off";
+    q("connect-row").classList.toggle("hidden", !conn);
+    q("key-row").classList.toggle("hidden", !conn || !aiHasSignIn(v) || v === "anthropic");
+    if (!conn) return;
     const btn = q("connect");
+    q("connect-k").textContent = tr(v === "ollama" ? "ai.prov.ollama.k" : "ai.prov.connect");
     if (v === "anthropic") {
       q("connect-sub").textContent = tr("ai.prov.connect.anthropic");
       btn.textContent = tr("ai.prov.connect_go");
@@ -615,9 +652,9 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
       btn.textContent = tr("ais.opencode.install");
       btn.disabled = !!AIS.ocProgress || AIS.oc?.available === false;
     } else {
-      const ok = aiProviderSignedIn(v, AIS.ocModels || []);
-      q("connect-sub").textContent = ok ? tr("ais.provider.ok", { provider: aiProviderName(v) }) : tr("ai.prov.connect.sub");
-      btn.textContent = tr(ok ? "ai.prov.connect_again" : "ai.prov.connect_go");
+      const state = aiOcConn(v);
+      q("connect-sub").textContent = state.sub;
+      btn.textContent = state.button;
       btn.disabled = false;
     }
   };
@@ -640,7 +677,7 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
     if (!v) return;
     if (v === "anthropic") authOpen();
     else if (!AIS.oc?.path) aiOpenCodeInstall();
-    else authOpenOpenCode(v);
+    else aiOcConnect(v);
   });
   q("key-save").addEventListener("click", async () => {
     const v = value(), input = q("key");
@@ -658,7 +695,7 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
 
   /* Shows a provider: one of the list, or "Other provider" with its id. */
   const set = (p) => {
-    const listed = ["opencode", "openai", "anthropic", "off"].includes(p);
+    const listed = AI_LISTED_PROVIDERS.includes(p);
     sel.value = listed ? p : "other";
     other.value = listed ? "" : p;
     render();

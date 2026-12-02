@@ -461,6 +461,13 @@ code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
 .seg.cards .seg-card:focus-visible { box-shadow: 0 0 0 1px var(--accent), var(--focus-ring); }
 .grow-row.stack { flex-wrap: wrap; }
 .grow-row.stack > .seg.cards { flex: 1 0 100%; }
+/* An AI provider's logo (ai-logos.js): one colour, the text's. */
+.ai-logo { flex: none; width: 1em; height: 1em; }
+.seg.cards .seg-card:has(.seg-logo) { padding-right: 46px; }
+.seg.cards .seg-card .seg-logo { position: absolute; right: 14px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); color: var(--text-secondary); }
+.seg.cards .seg-card.on .seg-logo { color: var(--text); }
+#set-ai-provider { display: flex; align-items: center; gap: 6px; }
+#set-ai-provider .ai-logo { width: 14px; height: 14px; }
 
 /* ---------- body ---------- */
 .files-body { flex: 1; display: flex; min-height: 0; }
@@ -4843,8 +4850,9 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .chat-model:hover { color: var(--text); border-color: var(--control-border); }
 .choice-for { display: inline-flex; min-width: 0; }
 .choice-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 240px; }
-.choice-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-btn > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .choice-btn .sw-caret { color: var(--text-tertiary); font-size: 10px; }
+.choice-btn .ai-logo { width: 13px; height: 13px; }
 .choice-btn.pill { height: 26px; max-width: 180px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--separator); background: transparent; color: var(--text-secondary); font-size: 12px; }
 .choice-btn.pill:hover { color: var(--text); border-color: var(--control-border); }
 .choice-for:has(.pill) { flex: none; align-self: center; }
@@ -4993,6 +5001,8 @@ mark.ia-hit { background: color-mix(in srgb, var(--accent) 22%, transparent); co
   font-weight: 500;
   color: var(--text-secondary);
 }
+.ia-prov.logo { display: inline-flex; padding: 0; border: 0; }
+.ia-prov.logo .ai-logo { width: 15px; height: 15px; }
 @keyframes ia-pulse { 50% { opacity: 0.3; } }
 
 /* ---------- delete / stop ---------- */

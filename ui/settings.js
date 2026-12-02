@@ -111,7 +111,7 @@ let setAiPanel = null;
 function setAiRender() {
   const off = aiChoice() === "off";
   const provider = aiProvider();
-  $("set-ai-provider").textContent = aiProviderLabel();
+  $("set-ai-provider").innerHTML = `${off ? "" : aiLogo(provider)}<span>${esc(aiProviderLabel())}</span>`;
   const ready = setAiReady();
   $("set-ai-state").className = `ais-tag ${ready ? "ok" : "bad"}${off || ready === null ? " hidden" : ""}`;
   $("set-ai-state").textContent = tr(ready ? "ais.tag.ready" : "ais.tag.blocked");
@@ -148,7 +148,7 @@ function setAiFlag() {
 }
 
 /* The provider's own sign-in: Claude's account, a provider's through
-   OpenCode (installed first), none for the free models. */
+   OpenCode (installed first), Ollama running, none for the free models. */
 function setAiConnRender(provider) {
   const row = $("set-ai-conn-row"), btn = $("set-ai-conn");
   row.classList.toggle("hidden", provider === "off" || provider === "opencode");
@@ -161,7 +161,8 @@ function setAiConnRender(provider) {
     btn.classList.remove("primary");
     return;
   }
-  $("set-ai-conn-k").textContent = tr("settings.ai.account", { provider: aiProviderName(provider) });
+  const conn = aiOcConn(provider);
+  $("set-ai-conn-k").textContent = conn.title;
   if (!AIS.oc?.path) {
     $("set-ai-conn-sub").textContent = AIS.ocProgress ? aisInstallText() : tr("ai.prov.connect.needs_opencode");
     btn.textContent = tr("ais.opencode.install");
@@ -169,17 +170,16 @@ function setAiConnRender(provider) {
     btn.classList.add("primary");
     return;
   }
-  const ok = aiProviderSignedIn(provider, AIS.ocModels || []);
-  $("set-ai-conn-sub").textContent = ok ? tr("ais.provider.ok", { provider: aiProviderName(provider) }) : tr("ai.prov.connect.sub");
-  btn.textContent = tr(ok ? "ai.prov.connect_again" : "ai.prov.connect_go");
+  $("set-ai-conn-sub").textContent = conn.sub;
+  btn.textContent = conn.button;
   btn.disabled = false;
-  btn.classList.toggle("primary", !ok);
+  btn.classList.toggle("primary", !conn.ok);
 }
 $("set-ai-conn").addEventListener("click", () => {
   const provider = aiProvider();
   if (provider === "anthropic") authOpen();
   else if (!AIS.oc?.path) aiOpenCodeInstall();
-  else authOpenOpenCode(provider);
+  else aiOcConnect(provider);
 });
 
 /* What the provider needs, folded while all is ready, open otherwise. The

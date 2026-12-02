@@ -1648,10 +1648,12 @@ async fn ia_chat_model(id: String, model: Option<String>) -> Result<(), String> 
     off_main(move || chat::set_model(&id, model.as_deref()).map_err(ui_err)).await
 }
 
-/// The models an OpenCode conversation may choose (`provider/model`).
+/// The models an OpenCode conversation may choose (`provider/model`),
+/// Ollama's asked of it directly.
 #[tauri::command]
 async fn ia_opencode_models() -> Result<Vec<String>, String> {
-    off_main(|| opencode::models().map_err(ui_err)).await
+    let (listed, ollama) = tokio::join!(off_main(|| opencode::models().map_err(ui_err)), opencode::ollama_models());
+    Ok(opencode::merge_models(listed?, ollama))
 }
 
 /// What the conversation's terminal showed so far (base64), for its

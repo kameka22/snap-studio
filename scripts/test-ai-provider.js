@@ -42,4 +42,13 @@ assert.strictEqual(m("openai", models, "opencode/grok-code"), "openai/gpt-5", "a
 assert.strictEqual(m("openai", models, "openai/gone"), "openai/gpt-5", "a model no longer listed is not kept");
 assert.strictEqual(m("google", models), null, "not signed in: no model");
 
+
+// Every provider with a card of its own, and Ollama's models, as OpenCode names them.
+const L = require("../ui/ai-logos.js");
+for (const p of ["opencode", "openai", "google", "anthropic", "ollama"]) assert.ok(L.aiLogo(p).startsWith("<svg"), `logo for ${p}`);
+assert.strictEqual(L.aiLogo("unknown-provider"), "", "no logo: the caller shows the name");
+const local = ["ollama/llama3.2:latest", "ollama/qwen3:8b", "opencode/big-pickle"];
+assert.ok(A.aiProviderSignedIn("ollama", local) && !A.aiProviderSignedIn("ollama", models));
+assert.strictEqual(m("ollama", local), "ollama/llama3.2:latest");
+assert.strictEqual(m("ollama", models), null, "Ollama not running: no model");
 console.log("ai provider: ok");

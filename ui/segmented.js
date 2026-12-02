@@ -141,8 +141,9 @@ document.querySelectorAll("select[data-lang-picker]").forEach(flagSelect);
    options as segments side by side, beyond that a button opening the
    search picker (an <optgroup> is one of its sections). The <select>
    stays, hidden, the source of truth, as for segmented(). `name()`: the
-   choice's name, the picker's title; `pill`: the button rounded. */
-function choiceSelect(sel, { pills = 4, name = () => "", search = () => "", pill = false } = {}) {
+   choice's name, the picker's title; `pill`: the button rounded; `icon()`:
+   markup before the button's words. */
+function choiceSelect(sel, { pills = 4, name = () => "", search = () => "", pill = false, icon = () => "" } = {}) {
   if (typeof sel === "string") sel = $(sel);
   if (!sel || sel._seg) return sel?._seg;
   const box = document.createElement("span");
@@ -162,7 +163,7 @@ function choiceSelect(sel, { pills = 4, name = () => "", search = () => "", pill
       return;
     }
     const o = sel.selectedOptions[0];
-    box.innerHTML = `<button type="button" class="btn choice-btn${pill ? " pill" : ""}" aria-haspopup="dialog"${sel.disabled || !list.length ? " disabled" : ""} aria-label="${esc(`${name()}: ${o?.text || ""}`)}" title="${esc(o?.text || "")}"><span>${esc(o?.text || "—")}</span><span class="sw-caret">▾</span></button>`;
+    box.innerHTML = `<button type="button" class="btn choice-btn${pill ? " pill" : ""}" aria-haspopup="dialog"${sel.disabled || !list.length ? " disabled" : ""} aria-label="${esc(`${name()}: ${o?.text || ""}`)}" title="${esc(o?.text || "")}">${icon()}<span>${esc(o?.text || "—")}</span><span class="sw-caret">▾</span></button>`;
     if (focused) box.querySelector("button").focus();
   };
   box.addEventListener("click", (e) => {

@@ -102,6 +102,32 @@ User-facing words name "the AI", not Claude, wherever a conversation may
 run on another provider. Claude is named only where only Claude can be
 (its account, its sandbox, its session files).
 
+## Google and Ollama in 2.4.3
+
+- **Google** is a models.dev provider (`google`). It signs in with an API key
+  only: OpenCode has no browser sign-in for it. The key goes in through the
+  sign-in terminal or `opencode::set_key`, and its models are listed once
+  the key is stored.
+- **Ollama** needs no configuration. OpenCode's built-in `ollama` provider
+  discovers the models of `http://127.0.0.1:11434` and keeps those whose
+  capabilities include `completion`. The provider exists only once Ollama
+  runs with at least one such model.
+- **Ollama's models are asked of Ollama by the app**
+  (`opencode::ollama_models`). OpenCode discovers them in the background, so
+  a one-shot `opencode models` can exit before they are known, and Ollama
+  would then look absent.
+- **Only Ollama's models with tools are offered.** OpenCode also lists those
+  without, and one of them could become the default model by alphabetical
+  order: a conversation on it can neither write nor export.
+- **Choosing an Ollama model is asked again** (3 times, 1 s apart). A fresh
+  `opencode acp` may not have discovered it yet, and its own retry reloads
+  the catalog without waiting for the discovery.
+- **Never declare a provider in `OPENCODE_CONFIG_CONTENT`.** Any entry under
+  `providers.<id>` makes it "enabled": its models are listed without a key,
+  then fail at the first request.
+- **Logos** come from LobeHub's icons (`ui/ai-logos.js`, MIT), one colour,
+  so they follow the theme. A provider without a logo shows its name.
+
 ## Sandbox options
 
 | Mode | Approach | Gate |

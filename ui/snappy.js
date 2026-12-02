@@ -231,12 +231,12 @@ Object.assign(SNAP_PAGE, {
   mood: snappyMood,
   // The provider Snappy runs on, which may lag the one chosen until that
   // one lists its models (ai-setup.js): Claude signs in here, a provider
-  // through OpenCode, the free models in Settings.
+  // through OpenCode, the free models and Ollama in Settings.
   auth: async () => {
     const model = await invoke("snappy_model").catch(() => null);
     const p = typeof model === "string" && model.includes("/") ? model.split("/")[0] : "anthropic";
     if (p === "anthropic") authOpen({ engine: "local" });
-    else if (p === "opencode") aiOpenSettings();
+    else if (!aiHasSignIn(p)) aiOpenSettings();
     else authOpenOpenCode(p);
   },
 });
