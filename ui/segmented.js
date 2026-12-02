@@ -183,7 +183,9 @@ function choiceSelect(sel, { pills = 4, name = () => "", search = () => "", pill
       sections,
       value: sel.value,
       placeholder: search(),
-      onPick: (v) => setSelect(sel, v),
+      onPick: (v) => {
+        if (sel.isConnected && !sel.disabled && options().some((o) => o.value === v && !o.disabled)) setSelect(sel, v);
+      },
       restoreFocus: () => box.querySelector(".choice-btn:not(:disabled), .seg-btn.on:not(:disabled)")?.focus(),
     });
   });

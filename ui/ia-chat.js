@@ -719,7 +719,7 @@ async function chatSend(text, attachments) {
   chatList.scrollTop = chatList.scrollHeight;
   chatSetBusy(true);
   // The first start of the sandbox builds its image: say so, it takes a while.
-  if (c?.engine === "container" && !(await invoke("ia_chat_running", { id }).catch(() => true))) {
+  if (c?.engine === "container" && !c.started) {
     if (CHAT.id === id) chatNote(tr("ia.sandbox_starting"), "muted");
   }
   try {

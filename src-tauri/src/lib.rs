@@ -1890,8 +1890,14 @@ fn ia_list() -> Vec<ia::Conversation> {
 }
 
 #[tauri::command]
-async fn ia_create(source: String, prompt: String, engine: String, model: Option<String>) -> Result<ia::Conversation, String> {
-    let model = creation_model(model, &engine)?;
+async fn ia_create(
+    source: String,
+    prompt: String,
+    engine: String,
+    model: Option<String>,
+    provider: Option<String>,
+) -> Result<ia::Conversation, String> {
+    let model = creation_model(model, &engine, provider.as_deref())?;
     // The source is converted to 3MF: a big mesh takes a while.
     off_main(move || {
         let c = ia::create(Path::new(&source), &prompt, &engine).map_err(ui_err)?;
@@ -1907,8 +1913,9 @@ fn ia_create_blank(
     dest: String,
     bounds: Option<[f32; 3]>,
     model: Option<String>,
+    provider: Option<String>,
 ) -> Result<ia::Conversation, String> {
-    let model = creation_model(model, &engine)?;
+    let model = creation_model(model, &engine, provider.as_deref())?;
     let c = ia::create_blank(&prompt, &engine, Path::new(&dest), bounds).map_err(ui_err)?;
     with_model(c, model)
 }
@@ -1917,7 +1924,13 @@ fn ia_create_blank(
 /// Empty or none: the account's default. `provider/model` is an OpenCode
 /// model: the conversation then runs on this computer, OpenCode asking
 /// before commands.
-fn creation_model(model: Option<String>, engine: &str) -> Result<Option<String>, String> {
+fn creation_model(model: Option<String>, engine: &str, provider: Option<&str>) -> Result<Option<String>, String> {
+    if let Some(provider) = provider {
+        let model_provider = model.as_deref().and_then(opencode_model).map(|(p, _)| p);
+        if (provider != "anthropic" && model_provider != Some(provider)) || (provider == "anthropic" && model_provider.is_some()) {
+            return Err(t!("settings.ai.model.none"));
+        }
+    }
     match model.filter(|m| !m.is_empty()) {
         Some(m) if opencode_model(&m).is_some() => {
             if engine != "local" {
@@ -2552,16 +2565,19 @@ mod tests {
 
     #[test]
     fn creation_model_is_checked_first() {
-        assert_eq!(creation_model(None, "sandbox"), Ok(None));
-        assert_eq!(creation_model(Some(String::new()), "sandbox"), Ok(None));
-        assert_eq!(creation_model(Some("claude-opus-5-5".into()), "sandbox"), Ok(Some("claude-opus-5-5".into())));
-        assert!(creation_model(Some("gpt-9".into()), "local").is_err());
+        assert_eq!(creation_model(None, "sandbox", None), Ok(None));
+        assert_eq!(creation_model(Some(String::new()), "sandbox", None), Ok(None));
+        assert_eq!(creation_model(Some("claude-opus-5-5".into()), "sandbox", None), Ok(Some("claude-opus-5-5".into())));
+        assert!(creation_model(Some("gpt-9".into()), "local", None).is_err());
     }
 
     #[test]
     fn an_opencode_model_runs_on_this_computer() {
-        assert_eq!(creation_model(Some("opencode/big-pickle".into()), "local"), Ok(Some("opencode/big-pickle".into())));
-        assert!(creation_model(Some("opencode/big-pickle".into()), "sandbox").is_err());
+        assert_eq!(creation_model(Some("opencode/big-pickle".into()), "local", None), Ok(Some("opencode/big-pickle".into())));
+        assert!(creation_model(Some("opencode/big-pickle".into()), "sandbox", None).is_err());
+        assert!(creation_model(None, "local", Some("opencode")).is_err());
+        assert!(creation_model(Some("openai/gpt-5".into()), "local", Some("opencode")).is_err());
+        assert!(creation_model(Some("opencode/big-pickle".into()), "local", Some("opencode")).is_ok());
         assert_eq!(opencode_model("openrouter/anthropic/claude-x"), Some(("openrouter", "anthropic/claude-x")));
         assert_eq!(opencode_model("claude-opus-5-5"), None);
         assert_eq!(opencode_model("/big-pickle"), None);

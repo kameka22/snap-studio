@@ -83,7 +83,10 @@ pub fn ask_create_send(args: &Value) -> Result<String> {
 /// The message goes to that object's Claude, as typed in its conversation.
 pub fn create_send(args: &Value) -> Result<Value> {
     let c = conversation(args)?;
-    block_on(crate::ia_chat_send(app()?, c.id, str_arg(args, "text")?.to_string(), Vec::new(), None)).map_err(|e| anyhow!(e))?;
+    let sent = block_on(crate::ia_chat_send(app()?, c.id, str_arg(args, "text")?.to_string(), Vec::new(), None)).map_err(|e| anyhow!(e))?;
+    if !sent {
+        return Ok(json!({ "sent": false }));
+    }
     Ok(json!({ "sent": c.title }))
 }
 
@@ -164,7 +167,7 @@ pub fn create_manage(args: &Value) -> Result<Value> {
         "revert" => block_on(crate::ia_revert(c.id, args["version"].as_u64().unwrap_or(0) as u32))
             .map(|_| json!({ "reverted": true }))
             .map_err(e)?,
-        "stop" => crate::ia_chat_stop(c.id).map(|_| json!({ "stopped": true })).map_err(e)?,
+        "stop" => block_on(crate::ia_chat_stop(c.id)).map(|_| json!({ "stopped": true })).map_err(e)?,
         "model" => {
             let m = args["model"].as_str().filter(|m| !m.is_empty()).map(String::from);
             block_on(crate::ia_chat_model(c.id, m)).map(|_| json!({ "model": true })).map_err(e)?

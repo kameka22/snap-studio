@@ -367,7 +367,7 @@ struct Session {
     translator: Mutex<Translator>,
     /// The ACP session, once created or loaded.
     session_id: Mutex<Option<String>>,
-    cancelled_before_start: AtomicBool,
+    cancelled_before_prompt: AtomicBool,
     /// Updates are a loaded session's history, not new.
     replaying: AtomicBool,
     busy: AtomicBool,
@@ -463,7 +463,7 @@ pub fn start(spec: Spec, prompt: String, listener: Listener, on_session: Box<dyn
         requests: Mutex::new(HashMap::new()),
         translator: Mutex::new(Translator::default()),
         session_id: Mutex::new(None),
-        cancelled_before_start: AtomicBool::new(false),
+        cancelled_before_prompt: AtomicBool::new(false),
         replaying: AtomicBool::new(false),
         busy: AtomicBool::new(true),
         retired: AtomicBool::new(false),
@@ -631,8 +631,7 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         let started = Instant::now();
         let request = {
             let mut active = sess.session_id.lock().unwrap();
-            if sess.cancelled_before_start.swap(false, Ordering::SeqCst) {
-                *active = Some(sid.clone());
+            if sess.cancelled_before_prompt.swap(false, Ordering::SeqCst) {
                 sess.busy.store(false, Ordering::SeqCst);
                 drop(active);
                 listener(json!({ "type": "result", "subtype": "error_during_execution", "is_error": true }));
@@ -653,7 +652,11 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         sess.requests.lock().unwrap().clear();
         let usage = std::mem::take(&mut sess.translator.lock().unwrap().usage);
         let ms = started.elapsed().as_millis() as u64;
-        sess.busy.store(false, Ordering::SeqCst);
+        {
+            let mut active = sess.session_id.lock().unwrap();
+            *active = None;
+            sess.busy.store(false, Ordering::SeqCst);
+        }
         match answer.and_then(rpc_result) {
             Ok(r) if r["stopReason"] == "cancelled" => listener(json!({
                 "type": "result", "subtype": "error_during_execution", "is_error": true, "duration_ms": ms, "usage": usage,
@@ -715,7 +718,9 @@ pub fn cancel(key: &str) -> Result<()> {
     }
     let active = sess.session_id.lock().unwrap();
     let Some(sid) = active.as_ref() else {
-        sess.cancelled_before_start.store(true, Ordering::SeqCst);
+        if sess.busy.load(Ordering::SeqCst) {
+            sess.cancelled_before_prompt.store(true, Ordering::SeqCst);
+        }
         return Ok(());
     };
     sess.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": sid } }))

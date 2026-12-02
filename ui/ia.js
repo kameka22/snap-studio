@@ -866,16 +866,22 @@ async function iaCreate() {
     $("ia-msg").className = "pf-test err";
     return;
   }
+  const provider = aiProvider();
+  const model = aiUsesOpenCode() ? IA.ocModel : IA.newModel || null;
+  if (aiUsesOpenCode() && !model?.startsWith(provider + "/")) {
+    $("ia-msg").textContent = tr("settings.ai.model.none");
+    $("ia-msg").className = "pf-test err";
+    return;
+  }
   const btn = $("ia-go");
   btn.disabled = true;
   $("ia-msg").textContent = tr("ia.new.preparing");
   $("ia-msg").className = "pf-test busy";
-  const model = aiUsesOpenCode() ? IA.ocModel || null : IA.newModel || null;
   try {
     // Started from the model of the sheet: an edit conversation, its result
     // saved next to that file as for "Edit with AI".
     const c = from
-      ? await invoke("ia_create", { source: from.path, prompt: $("ia-prompt").value, engine: IA.engine, model })
+      ? await invoke("ia_create", { source: from.path, prompt: $("ia-prompt").value, engine: IA.engine, model, provider })
       : create
       ? await invoke("ia_create_blank", {
           prompt: $("ia-prompt").value,
@@ -883,12 +889,14 @@ async function iaCreate() {
           dest: IA.dest,
           bounds: iaBounds(),
           model,
+          provider,
         })
       : await invoke("ia_create", {
           source: IA.source.path,
           prompt: $("ia-prompt").value,
           engine: IA.engine,
           model,
+          provider,
         });
     const rest = IA.attach.filter((a) => a !== from);
     if (rest.length) CHAT.firstAttach.set(c.id, rest);
