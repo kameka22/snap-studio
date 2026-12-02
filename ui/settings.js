@@ -109,9 +109,20 @@ function settingsShown() {
 let setAiPanel = null;
 
 function setAiRender() {
+  const off = aiChoice() === "off";
+  const provider = aiProvider();
   $("set-ai-provider").textContent = aiProviderLabel();
+  const ready = setAiReady();
+  $("set-ai-state").classList.toggle("hidden", off || ready === null);
+  $("set-ai-state").className = `ais-tag ${ready ? "ok" : "bad"}${off || ready === null ? " hidden" : ""}`;
+  $("set-ai-state").textContent = tr(ready ? "ais.tag.ready" : "ais.tag.blocked");
+  setAiConnRender(off ? "off" : provider);
+  setAiCompRender(ready, off);
+  setAiModelRender(off);
   // Claude's own settings: where it works, which sandbox.
-  $("set-ai-claude").classList.toggle("hidden", aiUsesOpenCode());
+  const claude = !aiUsesOpenCode() || off;
+  $("set-ai-claude").classList.toggle("hidden", !claude);
+  $("set-ai-claude-title").classList.toggle("hidden", !claude);
   if (setAiPanel && !$("set-ai-panel").classList.contains("hidden")) setAiPanel.render();
   $("set-ai-mode").value = aiChoice();
   // Which sandbox: with a Sandbox side, and where the built-in one exists.
@@ -122,15 +133,89 @@ function setAiRender() {
   // A yolobox user whose built-in sandbox is ready: offered, never switched.
   $("set-ai-builtin").classList.toggle("hidden", !(side && aiSandbox() === "yolobox" && AI_OS !== "windows" && AIS.report?.ready.sandbox));
   $("set-ai-mode")._seg?.render();
-  aiRenderChecks($("set-ai-checks"), aiChoice());
+}
+
+/* The provider can answer: OpenCode with it, or Claude in every chosen
+   mode. Null while unchecked or with the AI off. */
+function setAiReady() {
+  const r = AIS.report;
+  if (!r || aiChoice() === "off") return null;
+  return aiUsesOpenCode() ? aiOpenCodeReady() : !aiWanted().some((m) => !r.ready[m]);
 }
 
 /* The AI's dot: a chosen mode is not ready. */
 function setAiFlag() {
-  const r = AIS.report;
-  const flag = !!r && (aiChoice() !== "off" && aiUsesOpenCode() ? !aiOpenCodeReady() : aiWanted().some((m) => !r.ready[m]));
-  document.querySelector('#set-menu .set-cat[data-cat="ai"]').classList.toggle("flag", flag);
+  document.querySelector('#set-menu .set-cat[data-cat="ai"]').classList.toggle("flag", setAiReady() === false);
 }
+
+/* The provider's own sign-in: Claude's account, a provider's through
+   OpenCode (installed first), none for the free models. */
+function setAiConnRender(provider) {
+  const row = $("set-ai-conn-row"), btn = $("set-ai-conn");
+  row.classList.toggle("hidden", provider === "off" || provider === "opencode");
+  if (provider === "off" || provider === "opencode") return;
+  if (provider === "anthropic") {
+    $("set-ai-conn-k").textContent = tr("auth.title");
+    $("set-ai-conn-sub").textContent = tr("settings.auth.sub");
+    btn.textContent = tr("settings.auth.manage");
+    btn.disabled = false;
+    btn.classList.remove("primary");
+    return;
+  }
+  $("set-ai-conn-k").textContent = tr("settings.ai.account", { provider: aiProviderName(provider) });
+  if (!AIS.oc?.path) {
+    $("set-ai-conn-sub").textContent = AIS.ocProgress ? aisInstallText() : tr("ai.prov.connect.needs_opencode");
+    btn.textContent = tr("ais.opencode.install");
+    btn.disabled = !!AIS.ocProgress || AIS.oc?.available === false;
+    btn.classList.add("primary");
+    return;
+  }
+  const ok = aiProviderSignedIn(provider, AIS.ocModels || []);
+  $("set-ai-conn-sub").textContent = ok ? tr("ais.provider.ok", { provider: aiProviderName(provider) }) : tr("ai.prov.connect.sub");
+  btn.textContent = tr(ok ? "ai.prov.connect_again" : "ai.prov.connect_go");
+  btn.disabled = false;
+  btn.classList.toggle("primary", !ok);
+}
+$("set-ai-conn").addEventListener("click", () => {
+  const provider = aiProvider();
+  if (provider === "anthropic") authOpen();
+  else if (!AIS.oc?.path) aiOpenCodeInstall();
+  else authOpenOpenCode(provider);
+});
+
+/* What the provider needs, folded while all is ready, open otherwise. The
+   user's own unfolding stays until the state changes. */
+let setAiCompWas = null;
+function setAiCompRender(ready, off) {
+  aiRenderChecks($("set-ai-checks"), aiChoice());
+  $("set-ai-comp").classList.toggle("hidden", off);
+  if (off) return;
+  const r = AIS.report;
+  const todo = r ? $("set-ai-checks").querySelectorAll(".ais-row.ais-bad, .ais-row.ais-todo").length : 0;
+  $("set-ai-comp-sub").textContent = !r ? tr("ais.checking") : ready ? tr("settings.ai.comp.ok") : tr("ais.head.todo", { n: Math.max(todo, 1) });
+  if (ready !== setAiCompWas) $("set-ai-comp").open = ready === false;
+  setAiCompWas = ready;
+}
+
+/* The default model: one of the provider's, none until it is signed in. */
+function setAiModelRender(off) {
+  $("set-ai-model-sec").classList.toggle("hidden", off);
+  if (off) return;
+  const provider = aiProvider();
+  const choices = aiModelChoices(provider);
+  const sel = $("set-ai-model");
+  const current = aiDefaultModel(provider) || "";
+  sel.innerHTML = choices.length
+    ? choices.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")
+    : `<option value="">—</option>`;
+  sel.value = choices.some(([v]) => v === current) ? current : choices[0]?.[0] || "";
+  sel.disabled = !choices.length;
+  $("set-ai-model-sub").textContent = tr(choices.length ? "settings.ai.model.sub" : "settings.ai.model.none");
+}
+$("set-ai-model").addEventListener("change", (e) => {
+  aiSetDefaultModel(e.target.value);
+  toast(tr("settings.ai.model.changed", { model: e.target.selectedOptions[0]?.textContent || "" }));
+});
 
 function setAiPanelShow(on) {
   $("set-ai-panel").classList.toggle("hidden", !on);

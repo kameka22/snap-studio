@@ -32,6 +32,15 @@ with its packages for macOS, Windows and Linux. What comes next:
   the app before see a short notice at the first launch of this version,
   with their current setup kept as it is and a button to change it in
   Settings → AI. A new install sets it up in the welcome assistant.
+- **Settings → AI, reorganized around the provider**: one card with the
+  provider, its own sign-in (Claude account, a provider's account through
+  OpenCode, none for the free mode) and what it needs, folded while all is
+  ready. A default model, taken from the provider's own, starts every new
+  conversation; each conversation can still change its own. Claude's
+  location and sandbox only show with Anthropic.
+- **Each conversation says who answers it**: a badge in Créer's list
+  (Claude, OpenAI, OpenCode…). A conversation keeps the provider it was
+  started with.
 
 ## [0.21.0] — 2026-12-01
 

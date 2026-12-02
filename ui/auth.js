@@ -204,7 +204,6 @@ listen("auth-token", (e) => {
 
 /* ------------------------------------------------------------ actions */
 
-$("opt-auth").addEventListener("click", () => authOpen());
 $("auth-close").addEventListener("click", authClose);
 $("auth-local-check").addEventListener("click", (e) => authCheck("local", e.currentTarget));
 $("auth-box-check").addEventListener("click", (e) => authCheck("container", e.currentTarget));

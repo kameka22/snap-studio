@@ -120,6 +120,66 @@ async function aiOpenCodeState() {
   if (typeof chatOcModels !== "undefined") chatOcModels = null;
 }
 
+/* ------------------------------------------------------------ default model
+
+   The model of every new conversation, whatever the module (Settings →
+   AI): Claude's, "" being the account's own, or one of the provider's
+   models listed by OpenCode ("provider/model"). One kept per side, so
+   going back to a provider finds its model again. A conversation may
+   still change its own. */
+const AI_MODEL_KEY = "snapstudio.ia.newModel";
+const AI_OC_MODEL_KEY = "snapstudio.ia.newModel.opencode";
+const aiLs = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+
+function aiDefaultModel(provider = aiProvider()) {
+  if (aiViaOpenCode(provider)) return aiProviderModel(provider, AIS.ocModels || [], aiLs(AI_OC_MODEL_KEY));
+  const m = aiLs(AI_MODEL_KEY) || "";
+  return typeof CHAT_MODELS !== "undefined" && CHAT_MODELS.some(([x]) => x === m) ? m : "";
+}
+
+/* The models offered for `provider`, as [value, name]: Claude's, or those
+   OpenCode lists for the provider (the free ones marked so). */
+function aiModelChoices(provider = aiProvider()) {
+  if (!aiViaOpenCode(provider)) return [["", tr("chat.model.default")], ...(typeof CHAT_MODELS !== "undefined" ? CHAT_MODELS : [])];
+  return (AIS.ocModels || [])
+    .filter((m) => m.startsWith(provider + "/"))
+    .map((m) => [m, provider === "opencode" ? tr("ai.model.free", { model: m.slice(provider.length + 1) }) : m.slice(provider.length + 1)]);
+}
+
+function aiSetDefaultModel(model) {
+  const opencode = aiUsesOpenCode();
+  try {
+    localStorage.setItem(opencode ? AI_OC_MODEL_KEY : AI_MODEL_KEY, model || "");
+  } catch {}
+  if (!opencode) aiSnappyModelSync();
+  window.dispatchEvent(new Event("aichange"));
+}
+
+/* Snappy answers with Claude: its model is the default one. Snappy's own
+   choice, from before there was one default, becomes it when none was
+   ever made for Create. */
+async function aiSnappyModelSync() {
+  if (aiUsesOpenCode()) return;
+  const has = await invoke("snappy_model").catch(() => undefined);
+  if (has === undefined) return;
+  if (aiLs(AI_MODEL_KEY) === null && has) {
+    try {
+      localStorage.setItem(AI_MODEL_KEY, has);
+    } catch {}
+    window.dispatchEvent(new Event("aichange"));
+  }
+  const want = aiDefaultModel("anthropic") || null;
+  if ((has || null) === want) return;
+  await invoke("snappy_set_model", { model: want }).catch((e) => console.warn("Snappy model:", e));
+}
+AIS.init.then(aiSnappyModelSync);
+
 /* Runs the checks; `force` runs them again even if a report exists. */
 function aiCheck(force = false) {
   if (AIS.pending) return AIS.pending;

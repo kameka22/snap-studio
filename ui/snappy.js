@@ -491,25 +491,6 @@ listen("snappy-ui", async (e) => {
 
 /* ------------------------------------------------------------ Settings › AI */
 
-/* Snappy's model: the account's default, or one of the chat's models
-   (ia-chat.js CHAT_MODELS). */
-async function snappyModelFill() {
-  const sel = $("set-snappy-model");
-  const current = await invoke("snappy_model").catch(() => null);
-  sel.innerHTML = [["", tr("chat.model.default")], ...CHAT_MODELS].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join("");
-  sel.value = CHAT_MODELS.some(([m]) => m === current) ? current : "";
-}
-
-$("set-snappy-model").addEventListener("change", (e) => {
-  const model = e.target.value || null;
-  invoke("snappy_set_model", { model })
-    .then(() => toast(tr("chat.model.changed", { model: model ? chatModelName(model) : tr("chat.model.default") })))
-    .catch((err) => toast(String(err), true));
-});
-
-snappyModelFill();
-window.addEventListener("langchange", snappyModelFill);
-
 /* Snappy's conversation in Settings › AI: how full its context is, and a
    new conversation (the current one deleted, the memory kept). */
 async function snappyUsageFill() {

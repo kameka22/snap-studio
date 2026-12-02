@@ -153,6 +153,17 @@ function iaOrigin(c) {
 
 const iaEngineName = (c) => tr(c.engine === "container" ? "ia.engine.container_short" : c.engine === "sandbox" ? "ia.engine.sandbox_short" : "ia.engine.local_short");
 
+/* Who answers a conversation, kept from its creation: Claude, or the
+   provider it was started with through OpenCode. */
+const iaProviderOf = (c) => (iaOnOpenCode(c) ? c.agent.provider || "opencode" : "anthropic");
+const iaProviderShort = (c) => {
+  const p = iaProviderOf(c);
+  return p === "anthropic" ? "Claude" : p === "opencode" ? tr("ai.prov.free_short") : aiProviderName(p);
+};
+const iaProviderBadge = (c) => `<span class="ia-prov" data-provider="${esc(iaProviderOf(c))}" translate="no">${esc(iaProviderShort(c))}</span>`;
+/* Where it runs, in words: Claude's engine; OpenCode is always local. */
+const iaWhere = (c) => (iaOnOpenCode(c) ? iaProviderShort(c) : `Claude · ${iaEngineName(c)}`);
+
 /* Missing or unreadable source: a real tile. The fallback is wired by a
    listener (below), never an inline onerror — the app's CSP (script-src
    'self') blocks inline handlers, which left the broken-image icon. */
@@ -289,7 +300,7 @@ function iaRender() {
   iaApplyAi();
   sideCount("ia", IA.list.length);
   const c = detail && IA.list.find((x) => x.id === IA.open);
-  if (c) tbSet("ia", c.title, `${iaOrigin(c)} · ${iaEngineName(c)}`);
+  if (c) tbSet("ia", c.title, `${iaOrigin(c)} · ${iaWhere(c)}`);
   else tbSet("ia", tr("nav.create"), IA.list.length ? tr("ia.count", { n: IA.list.length }) : "");
   $("ia-detail").classList.toggle("hidden", !detail);
   $("ia-empty").classList.toggle("hidden", detail || IA.list.length > 0);
@@ -318,8 +329,8 @@ function iaCard(c) {
     <div class="ia-body">
       <h3>${esc(c.title)}</h3>
       <div class="ia-sub">${esc(iaOrigin(c))}</div>
-      <div class="ia-meta"><span title="${esc(when)}">${esc(fmtAgo(c.updated_at))}</span> · ${c.version ? `v${c.version}` : esc(tr("ia.draft"))} · ${esc(iaEngineName(c))}${pin}</div>
-      ${iaBadge(c)}
+      <div class="ia-meta"><span title="${esc(when)}">${esc(fmtAgo(c.updated_at))}</span> · ${c.version ? `v${c.version}` : esc(tr("ia.draft"))} ${iaOnOpenCode(c) ? "" : ` · ${esc(iaEngineName(c))}`}${pin}</div>
+      <div class="ia-tags">${iaBadge(c)}${iaProviderBadge(c)}</div>
     </div>
     <button class="ia-del" data-act="ask" data-id="${esc(c.id)}" title="${esc(tr("common.delete"))}" aria-label="${esc(tr("common.delete"))}">${IA_TRASH_GLYPH}</button>
   </article>`;
@@ -567,7 +578,6 @@ const IA_ENGINE_ICON = {
   container: '<svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 1 5 5v2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h1V7a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3v2h6V7a3 3 0 0 0-3-3"/></svg>',
   local: '<svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1m1 2v8h14V7z"/></svg>',
 };
-const IA_NEW_MODEL_KEY = "snapstudio.ia.newModel";
 
 function iaSheetTexts() {
   const create = IA.mode === "create";
@@ -609,28 +619,27 @@ function iaRenderEngines() {
     .join("");
 }
 
-/* The model of the new conversation. Claude: the account's default or one
-   of those the chat offers. OpenCode: one of the provider's, listed by
-   OpenCode. The last choice comes back. */
+/* The model of the new conversation: the default one of Settings → AI,
+   changed here for this conversation only. Claude: the account's default
+   or one of those the chat offers. OpenCode: one of the provider's,
+   listed by OpenCode. */
 function iaRenderModels() {
   if (aiUsesOpenCode()) return iaRenderOpenCodeModels();
-  const list = [["", tr("chat.model.default")], ...(typeof CHAT_MODELS !== "undefined" ? CHAT_MODELS : [])];
+  const list = aiModelChoices("anthropic");
   if (!list.some(([m]) => m === IA.newModel)) IA.newModel = "";
   $("ia-models").innerHTML = list
     .map(([m, name]) => `<button type="button" class="${m === IA.newModel ? "on" : ""}" data-model="${esc(m)}" role="radio" aria-checked="${m === IA.newModel}">${esc(name)}</button>`)
     .join("");
 }
 
-const IA_NEW_OC_MODEL_KEY = "snapstudio.ia.newModel.opencode";
-
 function iaRenderOpenCodeModels() {
   const provider = aiProvider();
-  const models = (AIS.ocModels || []).filter((m) => m.startsWith(provider + "/"));
-  IA.ocModel = aiProviderModel(provider, AIS.ocModels || [], iaLs(IA_NEW_OC_MODEL_KEY));
-  const list = IA.ocModel && !models.includes(IA.ocModel) ? [IA.ocModel, ...models] : models;
+  const choices = aiModelChoices(provider);
+  if (!IA.ocModel || !IA.ocModel.startsWith(provider + "/")) IA.ocModel = aiDefaultModel(provider);
+  const list = IA.ocModel && !choices.some(([m]) => m === IA.ocModel) ? [[IA.ocModel, IA.ocModel.slice(provider.length + 1)], ...choices] : choices;
   $("ia-models").innerHTML = list.length
     ? `<select id="ia-oc-model" aria-label="${esc(tr("ia.new.model"))}">${list
-        .map((m) => `<option value="${esc(m)}"${m === IA.ocModel ? " selected" : ""}>${esc(m.slice(provider.length + 1))}</option>`)
+        .map(([m, name]) => `<option value="${esc(m)}"${m === IA.ocModel ? " selected" : ""}>${esc(name)}</option>`)
         .join("")}</select>`
     : "";
 }
@@ -644,7 +653,9 @@ function iaPromptFit() {
 
 function iaSheet(mode) {
   IA.mode = mode;
-  IA.newModel = iaLs(IA_NEW_MODEL_KEY) || "";
+  // The default model of Settings; changed here, for this conversation only.
+  IA.newModel = aiDefaultModel("anthropic");
+  IA.ocModel = aiUsesOpenCode() ? aiDefaultModel() : null;
   const create = mode === "create";
   $("ia-cfields").classList.toggle("hidden", !create);
   $("ia-new-icon").innerHTML = IA_GLYPH;
@@ -803,13 +814,11 @@ $("ia-engines").addEventListener("click", (e) => {
 $("ia-models").addEventListener("change", (e) => {
   if (e.target.id !== "ia-oc-model") return;
   IA.ocModel = e.target.value;
-  localStorage.setItem(IA_NEW_OC_MODEL_KEY, IA.ocModel);
 });
 $("ia-models").addEventListener("click", (e) => {
   const b = e.target.closest("[data-model]");
   if (!b) return;
   IA.newModel = b.dataset.model;
-  localStorage.setItem(IA_NEW_MODEL_KEY, IA.newModel);
   iaRenderModels();
 });
 

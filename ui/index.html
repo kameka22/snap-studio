@@ -1175,22 +1175,56 @@
     <div class="set-pane" data-cat="ai">
       <div class="settings-page">
     <h2 class="set-title" data-i18n="nav.ia">AI</h2>
-    <div class="set-section" data-i18n="settings.ai.use">Use</div>
-    <div class="group">
+    <!-- The provider, with its own sign-in and what it needs: one card. -->
+    <div class="set-section" data-i18n="ai.prov.label">Provider</div>
+    <div class="group" id="set-ai-prov">
       <div class="grow-row">
         <span class="k"><span data-i18n="ai.prov.active">Active provider</span>
           <span class="sub" id="set-ai-provider"></span>
         </span>
+        <span class="ais-tag hidden" id="set-ai-state"></span>
         <button type="button" id="set-ai-change" class="btn small" aria-expanded="false" data-i18n="ai.prov.change">Change Provider</button>
       </div>
+      <div class="grow-row" id="set-ai-conn-row">
+        <span class="k"><span id="set-ai-conn-k"></span>
+          <span class="sub" id="set-ai-conn-sub"></span>
+        </span>
+        <button type="button" id="set-ai-conn" class="btn small"></button>
+      </div>
+      <details class="set-ai-comp" id="set-ai-comp">
+        <summary class="grow-row">
+          <span class="k"><span data-i18n="settings.ai.components">Components</span>
+            <span class="sub" id="set-ai-comp-sub"></span>
+          </span>
+          <span class="set-ai-comp-more" data-i18n="settings.ai.details">Details</span>
+        </summary>
+        <div class="set-ai" id="set-ai-comp-box">
+          <div id="set-ai-checks"></div>
+          <div class="set-ai-foot"><button id="set-ai-recheck" class="btn small" data-i18n="ais.recheck">Check Again</button></div>
+        </div>
+      </details>
     </div>
     <div id="set-ai-panel" class="hidden">
       <div id="set-ai-panel-box"></div>
       <div class="set-ai-foot"><button type="button" id="set-ai-apply" class="btn primary small" data-i18n="ai.prov.apply">Apply</button></div>
     </div>
+    <!-- The model of every new conversation, from the provider's own. -->
+    <div id="set-ai-model-sec">
+    <div class="set-section" data-i18n="settings.ai.model">Default Model</div>
+    <div class="group">
+      <div class="grow-row">
+        <span class="k"><span data-i18n="settings.ai.model.k">New conversations</span>
+          <span class="sub" id="set-ai-model-sub"></span>
+        </span>
+        <select id="set-ai-model"></select>
+      </div>
+    </div>
+    </div>
+    <!-- Claude Code only: where it works. -->
+    <div class="set-section" id="set-ai-claude-title" data-i18n="welcome.ai.q_where">Where should Claude work?</div>
     <div class="group" id="set-ai-claude">
       <div class="grow-row">
-        <span class="k"><span data-i18n="welcome.ai.q_where">Where should Claude work?</span>
+        <span class="k"><span data-i18n="settings.ai.where">Location</span>
           <span class="sub" data-i18n="settings.ai.use.sub">Only the modes that are ready open a conversation</span>
         </span>
         <select id="set-ai-mode">
@@ -1222,12 +1256,6 @@
         </span>
         <input type="checkbox" id="set-snappy-on" class="sw" role="switch" checked />
       </label>
-      <div class="grow-row snappy-more">
-        <span class="k"><span data-i18n="settings.snappy.model">Snappy's model</span>
-          <span class="sub" data-i18n="settings.snappy.model.sub">The Claude model of the workshop assistant</span>
-        </span>
-        <select id="set-snappy-model"></select>
-      </div>
       <div class="grow-row snappy-use snappy-more">
         <span class="k"><span data-i18n="settings.snappy.context">Conversation</span>
           <span class="sub" data-i18n="settings.snappy.context.sub">How full Snappy's context is. Near the limit, Claude summarizes the conversation by itself and goes on; a new conversation forgets everything but its memory.</span>
@@ -1241,20 +1269,6 @@
           <span class="sub" id="snappy-mem-sub" data-i18n="settings.snappy.memory.sub">What Snappy remembers from one conversation to the next</span>
         </span>
         <button type="button" id="snappy-mem-open" class="btn small" data-i18n="settings.snappy.memory_open">View and Edit…</button>
-      </div>
-    </div>
-    <div class="set-section" data-i18n="settings.ai.components">Components</div>
-    <div class="group set-ai">
-      <div id="set-ai-checks"></div>
-      <div class="set-ai-foot"><button id="set-ai-recheck" class="btn small" data-i18n="ais.recheck">Check Again</button></div>
-    </div>
-    <div class="set-section" data-i18n="auth.title">Claude account</div>
-    <div class="group">
-      <div class="grow-row">
-        <span class="k"><span data-i18n="auth.title">Claude account</span>
-          <span class="sub" data-i18n="settings.auth.sub">Sign-in used by the AI conversations, on this Mac and in the sandbox</span>
-        </span>
-        <button id="opt-auth" class="btn small" data-i18n="settings.auth.manage">Manage…</button>
       </div>
     </div>
       </div>

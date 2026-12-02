@@ -1577,6 +1577,15 @@ body:not(:has(#view-prepare:not(.hidden))) .toast.prep-only { display: none; }
 .set-title { margin: 0 2px 14px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .set-ai { padding: 10px 14px; }
 .set-ai-foot { margin-top: 10px; }
+/* The provider's card: its components, folded under one row. */
+.set-ai-comp { border-top: 1px solid var(--card-border); }
+.set-ai-comp > summary { list-style: none; cursor: default; }
+.set-ai-comp > summary::-webkit-details-marker { display: none; }
+.set-ai-comp-more { font-size: 12px; color: var(--accent); white-space: nowrap; }
+.set-ai-comp-more::after { content: "\00a0›"; display: inline-block; transition: transform 0.15s; }
+.set-ai-comp[open] .set-ai-comp-more::after { transform: rotate(90deg); }
+.set-ai-comp .set-ai { padding-top: 0; }
+#set-ai-prov .grow-row > .ais-tag { flex: none; }
 .settings-page { width: 100%; max-width: 640px; padding: 20px 22px 28px; }
 .set-section {
   margin: 20px 2px 8px;
@@ -4965,6 +4974,17 @@ mark.ia-hit { background: color-mix(in srgb, var(--accent) 22%, transparent); co
 .ia-st.running::before { animation: ia-pulse 1.1s ease-in-out infinite; }
 .ia-st.error { color: var(--danger); background: var(--danger-soft); }
 .ia-st.draft { color: var(--warning-text); background: color-mix(in srgb, var(--warning) 16%, transparent); }
+/* Beside it, who answers: kept from the conversation's creation. */
+.ia-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+.ia-tags .ia-st { margin-top: 0; }
+.ia-prov {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--separator);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
 @keyframes ia-pulse { 50% { opacity: 0.3; } }
 
 /* ---------- delete / stop ---------- */
