@@ -1464,7 +1464,7 @@
   "maint.stale": "{name} no responde · valores leídos el {d}",
   "maint.connecting": "Leyendo los contadores de la impresora…",
   "update.badge": "Hay una nueva versión disponible: instálala",
-  "chat.model.title": "Modelo de Claude para esta conversación",
+  "chat.model.title": "Modelo para esta conversación",
   "chat.model.default": "Predeterminado",
   "chat.model.changed": "Modelo: {model}",
   "printers.cam.enlarge": "Ampliar",

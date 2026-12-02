@@ -637,17 +637,14 @@ function iaRenderOpenCodeModels() {
   const choices = aiModelChoices(provider);
   if (!IA.ocModel || !IA.ocModel.startsWith(provider + "/")) IA.ocModel = aiDefaultModel(provider);
   const list = IA.ocModel && !choices.some(([m]) => m === IA.ocModel) ? [[IA.ocModel, IA.ocModel.slice(provider.length + 1)], ...choices] : choices;
-  // A few as segments, as Claude's; more behind a button with search.
-  if (list.length <= 4) {
-    $("ia-models").innerHTML = list
-      .map(([m, name]) => `<button type="button" class="${m === IA.ocModel ? "on" : ""}" data-model="${esc(m)}" role="radio" aria-checked="${m === IA.ocModel}">${esc(name)}</button>`)
-      .join("");
+  if (!list.length) {
+    $("ia-models").replaceChildren();
     return;
   }
   $("ia-models").innerHTML = `<select id="ia-oc-model">${list
     .map(([m, name]) => `<option value="${esc(m)}"${m === IA.ocModel ? " selected" : ""}>${esc(name)}</option>`)
     .join("")}</select>`;
-  choiceSelect("ia-oc-model", { pills: 0, name: () => tr("ia.new.model"), search: () => tr("ai.model.search") });
+  choiceSelect("ia-oc-model", { name: () => tr("ia.new.model"), search: () => tr("ai.model.search") });
 }
 
 /* The text area grows with what is typed, up to its maximum height. */
@@ -824,8 +821,7 @@ $("ia-models").addEventListener("change", (e) => {
 $("ia-models").addEventListener("click", (e) => {
   const b = e.target.closest("[data-model]");
   if (!b) return;
-  if (aiUsesOpenCode()) IA.ocModel = b.dataset.model;
-  else IA.newModel = b.dataset.model;
+  IA.newModel = b.dataset.model;
   iaRenderModels();
 });
 

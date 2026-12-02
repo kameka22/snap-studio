@@ -49,6 +49,10 @@ with its packages for macOS, Windows and Linux. What comes next:
   (Claude, OpenAI, OpenCode…). A conversation keeps the provider it was
   started with.
 
+### Fixed
+- **AI model selection** (#120): Keyboard focus returns after closing the
+  picker, and short model groups in Create support arrow-key navigation.
+
 ## [0.21.0] — 2026-12-01
 
 ### Added

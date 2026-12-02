@@ -1422,7 +1422,7 @@
   "maint.stale": "{name} 没有响应 · 数值读取于 {d}",
   "maint.connecting": "正在读取打印机计数器…",
   "update.badge": "有新版本可用：立即安装",
-  "chat.model.title": "此对话使用的 Claude 模型",
+  "chat.model.title": "此对话使用的模型",
   "chat.model.default": "默认",
   "chat.model.changed": "模型：{model}",
   "printers.cam.enlarge": "放大",

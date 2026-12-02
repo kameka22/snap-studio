@@ -1422,7 +1422,7 @@
   "maint.stale": "{name} が応答しません · {d} に読み取った値",
   "maint.connecting": "プリンターのカウンターを読み取り中…",
   "update.badge": "新しいバージョンがあります：インストールする",
-  "chat.model.title": "この会話の Claude モデル",
+  "chat.model.title": "この会話のモデル",
   "chat.model.default": "デフォルト",
   "chat.model.changed": "モデル：{model}",
   "printers.cam.enlarge": "拡大",

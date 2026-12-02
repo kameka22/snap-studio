@@ -1422,7 +1422,7 @@
   "maint.stale": "{name}이(가) 응답하지 않음 · {d}에 읽은 값",
   "maint.connecting": "프린터 카운터를 읽는 중…",
   "update.badge": "새 버전이 있습니다: 설치하기",
-  "chat.model.title": "이 대화의 Claude 모델",
+  "chat.model.title": "이 대화의 모델",
   "chat.model.default": "기본값",
   "chat.model.changed": "모델: {model}",
   "printers.cam.enlarge": "확대",

@@ -179,7 +179,13 @@ function choiceSelect(sel, { pills = 4, name = () => "", search = () => "", pill
       if (sections.at(-1)?.label !== g) sections.push({ label: g, items: [] });
       sections.at(-1).items.push({ value: o.value, label: o.label });
     }
-    openPicker(btn, { sections, value: sel.value, placeholder: search(), onPick: (v) => setSelect(sel, v) });
+    openPicker(btn, {
+      sections,
+      value: sel.value,
+      placeholder: search(),
+      onPick: (v) => setSelect(sel, v),
+      restoreFocus: () => box.querySelector(".choice-btn:not(:disabled), .seg-btn.on:not(:disabled)")?.focus(),
+    });
   });
   segKeys(box, (b) => b && !b.disabled && setSelect(sel, b.dataset.v));
   segFollow(sel, render);

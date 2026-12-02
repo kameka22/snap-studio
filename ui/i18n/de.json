@@ -1464,7 +1464,7 @@
   "maint.stale": "{name} antwortet nicht · Werte gelesen am {d}",
   "maint.connecting": "Zähler des Druckers werden gelesen …",
   "update.badge": "Eine neue Version ist verfügbar: installieren",
-  "chat.model.title": "Claude-Modell für diese Unterhaltung",
+  "chat.model.title": "Modell für diese Unterhaltung",
   "chat.model.default": "Standard",
   "chat.model.changed": "Modell: {model}",
   "printers.cam.enlarge": "Vergrößern",
