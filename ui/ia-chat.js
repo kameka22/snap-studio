@@ -599,18 +599,12 @@ function chatOpenCodeModels() {
 
 async function chatModelFillOpenCode(c) {
   const sel = $("chat-model");
-  const current = `${c.agent.provider}/${c.agent.model}`;
   const fill = (models) => {
-    const all = models.includes(current) ? models : [current, ...models];
-    const byProvider = new Map();
-    for (const m of all) {
-      const [p, ...rest] = m.split("/");
-      if (!byProvider.has(p)) byProvider.set(p, []);
-      byProvider.get(p).push([m, rest.join("/")]);
-    }
-    sel.innerHTML = [...byProvider]
-      .map(([p, ms]) => `<optgroup label="${esc(p)}">${ms.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</optgroup>`)
-      .join("");
+    const prefix = c.agent.provider + "/";
+    const current = prefix + c.agent.model;
+    const available = models.filter((model) => model.startsWith(prefix));
+    const all = available.includes(current) ? available : [current, ...available];
+    sel.innerHTML = all.map((model) => `<option value="${esc(model)}">${esc(model.slice(prefix.length))}</option>`).join("");
     sel.value = current;
   };
   fill([]);
@@ -633,8 +627,7 @@ $("chat-model").addEventListener("change", (e) => {
   const model = e.target.value || null;
   const opencode = iaOnOpenCode(CHAT.conv);
   if (opencode && model) {
-    const [provider, ...rest] = model.split("/");
-    CHAT.conv.agent = { ...CHAT.conv.agent, provider, model: rest.join("/") };
+    CHAT.conv.agent.model = model.slice(CHAT.conv.agent.provider.length + 1);
   } else if (CHAT.conv) CHAT.conv.model = model;
   const name = opencode ? model : model ? chatModelName(model) : tr("chat.model.default");
   invoke("ia_chat_model", { id: CHAT.id, model })

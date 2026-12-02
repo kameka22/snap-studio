@@ -627,15 +627,19 @@ function iaRenderModels() {
   if (aiUsesOpenCode()) return iaRenderOpenCodeModels();
   const list = aiModelChoices("anthropic");
   if (!list.some(([m]) => m === IA.newModel)) IA.newModel = "";
-  $("ia-models").innerHTML = list
-    .map(([m, name]) => `<button type="button" class="${m === IA.newModel ? "on" : ""}" data-model="${esc(m)}" role="radio" aria-checked="${m === IA.newModel}">${esc(name)}</button>`)
-    .join("");
+  $("ia-models").innerHTML = `<select id="ia-claude-model">${list
+    .map(([m, name]) => `<option value="${esc(m)}"${m === IA.newModel ? " selected" : ""}>${esc(name)}</option>`)
+    .join("")}</select>`;
+  choiceSelect("ia-claude-model", { name: () => tr("ia.new.model"), search: () => tr("ai.model.search") });
 }
 
 function iaRenderOpenCodeModels() {
   const provider = aiProvider();
   const choices = aiModelChoices(provider);
-  if (!IA.ocModel || !IA.ocModel.startsWith(provider + "/")) IA.ocModel = aiDefaultModel(provider);
+  if (!IA.ocModelPicked || !IA.ocModel?.startsWith(provider + "/")) {
+    IA.ocModelPicked = false;
+    IA.ocModel = aiDefaultModel(provider);
+  }
   const list = IA.ocModel && !choices.some(([m]) => m === IA.ocModel) ? [[IA.ocModel, IA.ocModel.slice(provider.length + 1)], ...choices] : choices;
   if (!list.length) {
     $("ia-models").replaceChildren();
@@ -658,6 +662,7 @@ function iaSheet(mode) {
   IA.mode = mode;
   // The default model of Settings; changed here, for this conversation only.
   IA.newModel = aiDefaultModel("anthropic");
+  IA.ocModelPicked = false;
   IA.ocModel = aiUsesOpenCode() ? aiDefaultModel() : null;
   const create = mode === "create";
   $("ia-cfields").classList.toggle("hidden", !create);
@@ -815,14 +820,11 @@ $("ia-engines").addEventListener("click", (e) => {
   iaRenderEngines();
 });
 $("ia-models").addEventListener("change", (e) => {
-  if (e.target.id !== "ia-oc-model") return;
-  IA.ocModel = e.target.value;
-});
-$("ia-models").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-model]");
-  if (!b) return;
-  IA.newModel = b.dataset.model;
-  iaRenderModels();
+  if (e.target.id === "ia-claude-model") IA.newModel = e.target.value;
+  if (e.target.id === "ia-oc-model") {
+    IA.ocModel = e.target.value;
+    IA.ocModelPicked = true;
+  }
 });
 
 /* The size entered, or null when incomplete: then nothing is imposed. */

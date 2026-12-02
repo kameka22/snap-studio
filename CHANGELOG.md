@@ -19,8 +19,7 @@ with its packages for macOS, Windows and Linux. What comes next:
 - **Other AI providers**: OpenAI, or any provider OpenCode supports, under
   Advanced options (welcome) and Settings → AI. Sign-in opens the provider's
   page in the sign-in window; an API key is only the last resort. Each
-  OpenCode conversation can switch models, including to a different OpenCode
-  provider, from the chat.
+  OpenCode conversation can switch models, within its original provider, from the chat.
 
 ### Changed
 - The sidebar shows up to four conversations and links to the full list (#119).
@@ -52,6 +51,8 @@ with its packages for macOS, Windows and Linux. What comes next:
 ### Fixed
 - **AI model selection** (#120): Keyboard focus returns after closing the
   picker, and short model groups in Create support arrow-key navigation.
+- **OpenCode conversations** (#120): Apply the selected model before the
+  first message, and honor Stop while OpenCode is starting.
 
 ## [0.21.0] — 2026-12-01
 

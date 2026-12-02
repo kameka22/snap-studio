@@ -367,6 +367,7 @@ struct Session {
     translator: Mutex<Translator>,
     /// The ACP session, once created or loaded.
     session_id: Mutex<Option<String>>,
+    cancelled_before_start: AtomicBool,
     /// Updates are a loaded session's history, not new.
     replaying: AtomicBool,
     busy: AtomicBool,
@@ -462,6 +463,7 @@ pub fn start(spec: Spec, prompt: String, listener: Listener, on_session: Box<dyn
         requests: Mutex::new(HashMap::new()),
         translator: Mutex::new(Translator::default()),
         session_id: Mutex::new(None),
+        cancelled_before_start: AtomicBool::new(false),
         replaying: AtomicBool::new(false),
         busy: AtomicBool::new(true),
         retired: AtomicBool::new(false),
@@ -592,24 +594,15 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         let loaded = sess.call("session/load", json!({ "sessionId": stored, "cwd": cwd, "mcpServers": [] }), SETUP_TIMEOUT);
         sess.replaying.store(false, Ordering::SeqCst);
         match loaded {
-            Ok(_) => {
-                // A loaded session keeps the model it last used: the model
-                // chosen since (the config only sets a new session's) is applied.
-                let set = sess.call("session/set_model", json!({ "sessionId": stored, "modelId": spec.model }), SETUP_TIMEOUT);
-                if let Err(e) = set {
-                    fail(format!("OpenCode could not select model {}: {e}", spec.model));
-                    return close_session(&sess);
-                }
-                sid = Some(stored.to_string());
-            }
+            Ok(_) => sid = Some(stored.to_string()),
             Err(e) => eprintln!("[opencode] session {stored} not loaded, starting a new one: {e}"),
         }
     }
-    if sid.is_none() {
+    let new_session = sid.is_none();
+    if new_session {
         match sess.call("session/new", json!({ "cwd": cwd, "mcpServers": [] }), SETUP_TIMEOUT) {
             Ok(r) => match r["sessionId"].as_str() {
                 Some(s) => {
-                    on_session(s);
                     sid = Some(s.to_string());
                 }
                 None => {
@@ -624,16 +617,35 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         }
     }
     let sid = sid.unwrap_or_default();
-    *sess.session_id.lock().unwrap() = Some(sid.clone());
+    let set = sess.call("session/set_model", json!({ "sessionId": sid, "modelId": spec.model }), SETUP_TIMEOUT);
+    if let Err(e) = set {
+        fail(format!("OpenCode could not select model {}: {e}", spec.model));
+        return close_session(&sess);
+    }
+    if new_session {
+        on_session(&sid);
+    }
 
     while let Ok(text) = prompts.recv() {
         sess.busy.store(true, Ordering::SeqCst);
         let started = Instant::now();
-        let answer =
-            sess.request("session/prompt", json!({ "sessionId": sid, "prompt": [{ "type": "text", "text": text }] })).and_then(|rx| {
-                // As long as OpenCode runs: a turn has no time limit.
-                rx.recv().map_err(|_| anyhow!(crate::t!("chat.opencode_exited")))
-            });
+        let request = {
+            let mut active = sess.session_id.lock().unwrap();
+            if sess.cancelled_before_start.swap(false, Ordering::SeqCst) {
+                *active = Some(sid.clone());
+                sess.busy.store(false, Ordering::SeqCst);
+                drop(active);
+                listener(json!({ "type": "result", "subtype": "error_during_execution", "is_error": true }));
+                continue;
+            }
+            let request = sess.request("session/prompt", json!({ "sessionId": sid, "prompt": [{ "type": "text", "text": text }] }));
+            *active = Some(sid.clone());
+            request
+        };
+        let answer = request.and_then(|rx| {
+            // As long as OpenCode runs: a turn has no time limit.
+            rx.recv().map_err(|_| anyhow!(crate::t!("chat.opencode_exited")))
+        });
         for e in sess.translator.lock().unwrap().flush() {
             listener(e);
         }
@@ -701,7 +713,11 @@ pub fn cancel(key: &str) -> Result<()> {
     for (id, _) in waiting {
         let _ = sess.write(&json!({ "jsonrpc": "2.0", "id": id, "result": { "outcome": { "outcome": "cancelled" } } }));
     }
-    let Some(sid) = sess.session_id.lock().unwrap().clone() else { return Ok(()) };
+    let active = sess.session_id.lock().unwrap();
+    let Some(sid) = active.as_ref() else {
+        sess.cancelled_before_start.store(true, Ordering::SeqCst);
+        return Ok(());
+    };
     sess.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": sid } }))
 }
 
@@ -1010,7 +1026,7 @@ for line in sys.stdin:
         .unwrap();
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "result"));
         assert_eq!(*ids.lock().unwrap(), vec!["ses_new".to_string()]);
-        assert_eq!(texts(&got.lock().unwrap()), vec!["pong hi"], "the failed load's history is not shown");
+        assert_eq!(texts(&got.lock().unwrap()), vec!["pong hi @opencode/big-pickle"], "the failed load's history is not shown");
         assert!(!is_busy("oc-test"));
 
         // A permission card, answered.
@@ -1043,14 +1059,22 @@ for line in sys.stdin:
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
 
         // A refused model must fail the turn before sending the prompt.
-        got.lock().unwrap().clear();
-        start(spec(Some("old"), "openai/unavailable"), "unsent".into(), listener, Box::new(|_| panic!("no new session"))).unwrap();
-        wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
-        let events = got.lock().unwrap();
-        let result = events.iter().find(|x| x["type"] == "result").unwrap();
-        assert_eq!(result["is_error"], true);
-        assert!(result["result"].as_str().unwrap().contains("Model unavailable"));
-        assert!(texts(&events).is_empty());
+        for sid in [None, Some("old")] {
+            got.lock().unwrap().clear();
+            start(
+                spec(sid, "openai/unavailable"),
+                "unsent".into(),
+                listener.clone(),
+                Box::new(|_| panic!("do not keep a session with a refused model")),
+            )
+            .unwrap();
+            wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
+            let events = got.lock().unwrap();
+            let result = events.iter().find(|x| x["type"] == "result").unwrap();
+            assert_eq!(result["is_error"], true);
+            assert!(result["result"].as_str().unwrap().contains("Model unavailable"));
+            assert!(texts(&events).is_empty());
+        }
     }
 
     /// Against a real OpenCode and its free model (network):

@@ -823,7 +823,9 @@ pub fn set_model(id: &str, model: Option<&str>) -> Result<()> {
                 .and_then(|m| m.split_once('/'))
                 .filter(|(p, m)| !p.is_empty() && !m.is_empty())
                 .ok_or_else(|| anyhow!("unknown model: {}", model.unwrap_or_default()))?;
-            *provider = p.to_string();
+            if provider.as_str() != p {
+                return Err(anyhow!("unknown model: {}", model.unwrap_or_default()));
+            }
             *current = m.to_string();
         }
         ConversationAgent::Claude => {
