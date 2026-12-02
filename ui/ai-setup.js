@@ -505,8 +505,8 @@ function aiProviderPanel(box, { onChange = () => {} } = {}) {
         <option value="off">${esc(tr("ai.prov.off"))}</option>
       </select></label>
     <label class="grow-row" data-r="other-row"><span class="k"><span>${esc(tr("ai.prov.other_id"))}</span><span class="sub">${esc(tr("ai.prov.other_id.sub"))}</span></span>
-      <input class="field" data-r="other" list="ai-prov-list" autocomplete="off" spellcheck="false" placeholder="openrouter" />
-      <datalist id="ai-prov-list">${AI_OTHER_PROVIDERS.map((p) => `<option value="${p}">${esc(aiProviderName(p))}</option>`).join("")}</datalist></label>
+      <input class="field" data-r="other" list="ai-prov-list-${box.id}" autocomplete="off" spellcheck="false" placeholder="openrouter" />
+      <datalist id="ai-prov-list-${box.id}">${AI_OTHER_PROVIDERS.map((p) => `<option value="${p}">${esc(aiProviderName(p))}</option>`).join("")}</datalist></label>
     <div class="grow-row" data-r="connect-row"><span class="k"><span>${esc(tr("ai.prov.connect"))}</span><span class="sub" data-r="connect-sub"></span></span>
       <button type="button" class="btn small" data-r="connect"></button></div>
     <details class="grow-row stack" data-r="key-row"><summary>${esc(tr("ai.prov.key_other"))}</summary>
@@ -557,7 +557,9 @@ function aiProviderPanel(box, { onChange = () => {} } = {}) {
     changed();
     if (sel.value === "other") other.focus();
   });
-  other.addEventListener("input", changed);
+  // Typed: shown at once, chosen once the name is complete.
+  other.addEventListener("input", render);
+  other.addEventListener("change", changed);
   q("connect").addEventListener("click", () => {
     const v = value();
     if (!v) return;

@@ -348,7 +348,7 @@ pub fn chosen_option(params: &Value, allow: bool, always: bool) -> Option<String
 /// Whether an error from OpenCode is about signing in to its provider.
 pub fn is_auth_error(message: &str) -> bool {
     let m = message.to_ascii_lowercase();
-    ["unauthorized", "401", "api key", "apikey", "authentication", "not authenticated", "auth required", "login"]
+    ["unauthorized", "status 401", " 401 ", "api key", "apikey", "authentication", "not authenticated", "auth required"]
         .iter()
         .any(|k| m.contains(k))
 }
@@ -592,7 +592,15 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         let loaded = sess.call("session/load", json!({ "sessionId": stored, "cwd": cwd, "mcpServers": [] }), SETUP_TIMEOUT);
         sess.replaying.store(false, Ordering::SeqCst);
         match loaded {
-            Ok(_) => sid = Some(stored.to_string()),
+            Ok(_) => {
+                // A loaded session keeps the model it last used: the model
+                // chosen since (the config only sets a new session's) is applied.
+                let set = sess.call("session/set_model", json!({ "sessionId": stored, "modelId": spec.model }), SETUP_TIMEOUT);
+                if let Err(e) = set {
+                    eprintln!("[opencode] model {} not set on {stored}: {e}", spec.model);
+                }
+                sid = Some(stored.to_string());
+            }
             Err(e) => eprintln!("[opencode] session {stored} not loaded, starting a new one: {e}"),
         }
     }
@@ -907,6 +915,7 @@ import json, sys
 def out(m):
     sys.stdout.write(json.dumps(m) + "\n"); sys.stdout.flush()
 pending = None
+model = None
 for line in sys.stdin:
     m = json.loads(line)
     meth, i = m.get("method"), m.get("id")
@@ -920,6 +929,9 @@ for line in sys.stdin:
             out({"jsonrpc": "2.0", "id": i, "error": {"code": -32002, "message": "Resource not found"}})
     elif meth == "session/new":
         out({"jsonrpc": "2.0", "id": i, "result": {"sessionId": "ses_new"}})
+    elif meth == "session/set_model":
+        model = m["params"]["modelId"]
+        out({"jsonrpc": "2.0", "id": i, "result": {}})
     elif meth == "session/prompt":
         pending = i
         text = m["params"]["prompt"][0]["text"]
@@ -928,7 +940,7 @@ for line in sys.stdin:
         elif text == "long":
             pass
         else:
-            out({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": {"sessionUpdate": "agent_message_chunk", "messageId": "m", "content": {"type": "text", "text": "pong " + text}}}})
+            out({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s", "update": {"sessionUpdate": "agent_message_chunk", "messageId": "m", "content": {"type": "text", "text": "pong " + text + (" @" + model if model else "")}}}})
             out({"jsonrpc": "2.0", "id": i, "result": {"stopReason": "end_turn"}})
     elif meth == "session/cancel":
         out({"jsonrpc": "2.0", "id": pending, "result": {"stopReason": "cancelled"}})
@@ -975,16 +987,22 @@ for line in sys.stdin:
         let listener: Listener = Arc::new(move |e| sink.lock().unwrap().push(e));
         let ids = Arc::new(Mutex::new(Vec::<String>::new()));
         let ids2 = ids.clone();
-        let spec = |sid: Option<&str>| Spec {
+        let spec = |sid: Option<&str>, model: &str| Spec {
             key: "oc-test".into(),
             program: program.clone(),
             cwd: dir.clone(),
             session_id: sid.map(String::from),
-            model: "opencode/big-pickle".into(),
+            model: model.into(),
         };
 
         // A stored session that no longer exists: a new one, kept.
-        start(spec(Some("gone")), "hi".into(), listener.clone(), Box::new(move |s| ids2.lock().unwrap().push(s.to_string()))).unwrap();
+        start(
+            spec(Some("gone"), "opencode/big-pickle"),
+            "hi".into(),
+            listener.clone(),
+            Box::new(move |s| ids2.lock().unwrap().push(s.to_string())),
+        )
+        .unwrap();
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "result"));
         assert_eq!(*ids.lock().unwrap(), vec!["ses_new".to_string()]);
         assert_eq!(texts(&got.lock().unwrap()), vec!["pong hi"], "the failed load's history is not shown");
@@ -1010,11 +1028,12 @@ for line in sys.stdin:
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
         assert!(!is_open("oc-test"));
 
-        // Resumed: the stored session is loaded, its replay not shown again.
+        // Resumed: the stored session is loaded, its replay not shown again,
+        // and the model chosen since applies to it.
         got.lock().unwrap().clear();
-        start(spec(Some("old")), "again".into(), listener, Box::new(|_| panic!("no new session"))).unwrap();
+        start(spec(Some("old"), "openai/gpt-5"), "again".into(), listener, Box::new(|_| panic!("no new session"))).unwrap();
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "result"));
-        assert_eq!(texts(&got.lock().unwrap()), vec!["pong again"]);
+        assert_eq!(texts(&got.lock().unwrap()), vec!["pong again @openai/gpt-5"]);
         close("oc-test");
     }
 

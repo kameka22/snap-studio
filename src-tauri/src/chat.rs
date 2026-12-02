@@ -838,7 +838,7 @@ pub fn set_model(id: &str, model: Option<&str>) -> Result<()> {
     crate::ia::save(&c)?;
     if claude_pty::is_busy(id) || crate::opencode::is_busy(id) {
         restarts().lock().unwrap().insert(id.to_string());
-    } else if claude_pty::is_open(id) {
+    } else if is_open(id) {
         close(id);
     }
     Ok(())

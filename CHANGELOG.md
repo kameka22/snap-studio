@@ -19,7 +19,7 @@ with its packages for macOS, Windows and Linux. What comes next:
 - **Other AI providers**: OpenAI, or any provider OpenCode supports, under
   Advanced options (welcome) and Settings → AI. Sign-in opens the provider's
   page in the sign-in window; an API key is only the last resort. Each
-  conversation keeps the provider and model it started with.
+  conversation keeps its provider; its model can be changed in the chat.
 
 ### Changed
 - The sidebar shows up to four conversations and links to the full list (#119).
