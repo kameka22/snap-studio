@@ -38,4 +38,54 @@ function aiWantedFor(choice, sandbox) {
    Sandbox side ("container", as `aiModes` names it). */
 const aiSide = (engine) => (engine === "local" ? "local" : "container");
 
-if (typeof module !== "undefined") module.exports = { AI_SANDBOXES, aiSandboxDefault, aiSandboxEngine, aiWantedFor, aiSide };
+/* ------------------------------------------------------------ providers
+
+   Who answers in the conversations (`state.aiProvider`): "anthropic" runs
+   Claude Code, as before; every other provider runs through OpenCode, on
+   this computer — "opencode" being its free models, with no key. */
+
+const AI_FREE_MODEL = "opencode/big-pickle";
+const AI_PROVIDER_RE = /^[a-z0-9][a-z0-9._-]*$/;
+
+/* The provider of someone who never chose one: whoever already set up
+   Claude (a choice made in the welcome assistant or Settings, or a
+   conversation of theirs) keeps Anthropic; everyone else starts free. A
+   saved value always wins. */
+function aiProviderDefault({ saved = null, aiModes = null, conversations = 0 } = {}) {
+  if (typeof saved === "string" && AI_PROVIDER_RE.test(saved)) return saved;
+  if (aiModes && aiModes !== "off") return "anthropic";
+  if (conversations > 0) return "anthropic";
+  return "opencode";
+}
+
+const aiViaOpenCode = (provider) => provider !== "anthropic";
+
+/* The provider is usable: the free models need nothing; another one, its
+   models listed by OpenCode once signed in. */
+const aiProviderSignedIn = (provider, models = []) =>
+  provider === "opencode" || models.some((m) => m.startsWith(provider + "/"));
+
+/* The model of a new conversation: the last one chosen for this provider
+   while OpenCode still lists it, else the free default, else the
+   provider's first. Null when the provider has none (not signed in). */
+function aiProviderModel(provider, models = [], last = null) {
+  if (!aiViaOpenCode(provider)) return null;
+  const own = models.filter((m) => m.startsWith(provider + "/"));
+  if (last && own.includes(last)) return last;
+  if (provider === "opencode") return own.includes(AI_FREE_MODEL) || !own.length ? AI_FREE_MODEL : own[0];
+  return own[0] || null;
+}
+
+if (typeof module !== "undefined")
+  module.exports = {
+    AI_SANDBOXES,
+    aiSandboxDefault,
+    aiSandboxEngine,
+    aiWantedFor,
+    aiSide,
+    AI_FREE_MODEL,
+    aiProviderDefault,
+    aiViaOpenCode,
+    aiProviderSignedIn,
+    aiProviderModel,
+  };

@@ -86,7 +86,7 @@ async function iaRefresh() {
 /* Conversations run by OpenCode (every provider but Anthropic): no
    terminal of their own, only the chat. */
 const iaOnOpenCode = (c) => c?.agent?.backend === "opencode";
-const iaLockFor = (c) => (AIS.report && !aiEngineReady(c.engine) ? iaLockReason(c) : null);
+const iaLockFor = (c) => (AIS.report && !aiConversationReady(c) ? iaLockReason(c) : null);
 
 /* New checks, or a new choice in Settings. */
 window.addEventListener("aichange", () => {
@@ -102,7 +102,10 @@ window.addEventListener("aichange", () => {
       iaHint(c);
     }
   } else iaRender();
-  if (!$("iamodal").classList.contains("hidden")) iaRenderEngines();
+  if (!$("iamodal").classList.contains("hidden")) {
+    iaRenderEngines();
+    iaRenderModels();
+  }
   iaApplyAi();
 });
 
@@ -586,8 +589,9 @@ function iaRenderEngines() {
   const ready = iaModes();
   const cur = ready.includes(IA.engine) ? IA.engine : ready[0] || "";
   IA.engine = cur;
-  // The Sandbox card runs in the chosen sandbox (built-in or yolobox).
-  $("ia-engines").innerHTML = [aiSandboxEngine(aiSandbox()), "local"]
+  // The Sandbox card runs in the chosen sandbox (built-in or yolobox);
+  // OpenCode only on this computer.
+  $("ia-engines").innerHTML = (aiUsesOpenCode() ? ["local"] : [aiSandboxEngine(aiSandbox()), "local"])
     .map((m) => {
       const on = m === cur, ok = ready.includes(m);
       const sub = ok
@@ -605,14 +609,30 @@ function iaRenderEngines() {
     .join("");
 }
 
-/* The Claude model of the new conversation: the account's default or one
-   of those the chat offers; the last choice comes back. */
+/* The model of the new conversation. Claude: the account's default or one
+   of those the chat offers. OpenCode: one of the provider's, listed by
+   OpenCode. The last choice comes back. */
 function iaRenderModels() {
+  if (aiUsesOpenCode()) return iaRenderOpenCodeModels();
   const list = [["", tr("chat.model.default")], ...(typeof CHAT_MODELS !== "undefined" ? CHAT_MODELS : [])];
   if (!list.some(([m]) => m === IA.newModel)) IA.newModel = "";
   $("ia-models").innerHTML = list
     .map(([m, name]) => `<button type="button" class="${m === IA.newModel ? "on" : ""}" data-model="${esc(m)}" role="radio" aria-checked="${m === IA.newModel}">${esc(name)}</button>`)
     .join("");
+}
+
+const IA_NEW_OC_MODEL_KEY = "snapstudio.ia.newModel.opencode";
+
+function iaRenderOpenCodeModels() {
+  const provider = aiProvider();
+  const models = (AIS.ocModels || []).filter((m) => m.startsWith(provider + "/"));
+  IA.ocModel = aiProviderModel(provider, AIS.ocModels || [], iaLs(IA_NEW_OC_MODEL_KEY));
+  const list = IA.ocModel && !models.includes(IA.ocModel) ? [IA.ocModel, ...models] : models;
+  $("ia-models").innerHTML = list.length
+    ? `<select id="ia-oc-model" aria-label="${esc(tr("ia.new.model"))}">${list
+        .map((m) => `<option value="${esc(m)}"${m === IA.ocModel ? " selected" : ""}>${esc(m.slice(provider.length + 1))}</option>`)
+        .join("")}</select>`
+    : "";
 }
 
 /* The text area grows with what is typed, up to its maximum height. */
@@ -780,6 +800,11 @@ $("ia-engines").addEventListener("click", (e) => {
   IA.engine = b.dataset.engine;
   iaRenderEngines();
 });
+$("ia-models").addEventListener("change", (e) => {
+  if (e.target.id !== "ia-oc-model") return;
+  IA.ocModel = e.target.value;
+  localStorage.setItem(IA_NEW_OC_MODEL_KEY, IA.ocModel);
+});
 $("ia-models").addEventListener("click", (e) => {
   const b = e.target.closest("[data-model]");
   if (!b) return;
@@ -824,7 +849,7 @@ async function iaCreate() {
   btn.disabled = true;
   $("ia-msg").textContent = tr("ia.new.preparing");
   $("ia-msg").className = "pf-test busy";
-  const model = IA.newModel || null;
+  const model = aiUsesOpenCode() ? IA.ocModel || null : IA.newModel || null;
   try {
     // Started from the model of the sheet: an edit conversation, its result
     // saved next to that file as for "Edit with AI".
@@ -1159,6 +1184,7 @@ async function iaOpen(id) {
 /* Why a conversation is read-only. */
 function iaLockReason(c) {
   if (aiChoice() === "off") return tr("ais.reason.off");
+  if (iaOnOpenCode(c)) return tr("ia.locked_opencode", { provider: aiProviderName(c.agent.provider) });
   return tr("ia.locked", { mode: tr("ais.mode." + c.engine) });
 }
 

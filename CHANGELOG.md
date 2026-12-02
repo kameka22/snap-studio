@@ -13,9 +13,20 @@ with its packages for macOS, Windows and Linux. What comes next:
 
 ### Added
 - Add your own model library websites to Explore (#117).
+- **Design with AI for free, with no key** (#120): Créer now runs on
+  OpenCode's free models by default. Snap Studio installs OpenCode itself, in
+  one click, on macOS, Windows and Linux, for its own use only.
+- **Other AI providers**: OpenAI, or any provider OpenCode supports, under
+  Advanced options (welcome) and Settings → AI. Sign-in opens the provider's
+  page in the sign-in window; an API key is only the last resort. Each
+  conversation keeps the provider and model it started with.
 
 ### Changed
 - The sidebar shows up to four conversations and links to the full list (#119).
+- **The AI step of the welcome is simpler**: one line, the free mode ready
+  to go, and the checklist of what this computer still needs. Anthropic
+  (Claude) stays available as a provider, and those who already use Claude
+  keep their setup unchanged. Snappy still uses Claude.
 
 ## [0.21.0] — 2026-12-01
 

@@ -28,10 +28,35 @@ const aiSandbox = () => (AI_SANDBOXES.includes(state.aiSandbox) ? state.aiSandbo
 AIS.init = (async () => {
   const list = await invoke("ia_list").catch(() => []);
   AIS.containers = (list || []).filter((c) => c.engine === "container").length;
+  // The provider, decided once: whoever already used Claude keeps it.
+  if (state.aiProvider !== aiProviderDefault({ saved: state.aiProvider })) {
+    state.aiProvider = aiProviderDefault({ aiModes: state.aiModes, conversations: (list || []).length });
+    save();
+  }
   if (AI_SANDBOXES.includes(state.aiSandbox)) return;
   state.aiSandbox = aiSandboxDefault({ saved: state.aiSandbox, aiModes: state.aiModes, containerConversations: AIS.containers, os: AI_OS });
   save();
 })();
+
+/* Who answers in new conversations: "anthropic" (Claude Code) or a
+   provider through OpenCode ("opencode": its free models). Until decided
+   (AIS.init), what the default would say without the conversations. */
+const aiProvider = () => aiProviderDefault({ saved: state.aiProvider, aiModes: state.aiModes });
+const aiUsesOpenCode = () => aiViaOpenCode(aiProvider());
+
+/* A provider by name, for the screens. */
+const AI_PROVIDER_NAMES = { opencode: "OpenCode", openai: "OpenAI", anthropic: "Anthropic", google: "Google", openrouter: "OpenRouter", mistral: "Mistral", groq: "Groq", deepseek: "DeepSeek", xai: "xAI", "github-copilot": "GitHub Copilot" };
+const aiProviderName = (p = aiProvider()) => AI_PROVIDER_NAMES[p] || p;
+
+/* Another provider for new conversations; the existing ones keep theirs.
+   Choosing one turns the AI back on. */
+function aiSetProvider(provider) {
+  state.aiProvider = provider;
+  if (state.aiModes === "off") state.aiModes = null;
+  save();
+  (AIS.pending || Promise.resolve()).then(() => aiCheck(true));
+  window.dispatchEvent(new Event("aichange"));
+}
 
 /* What the Sandbox choice uses, in words (welcome, Settings). */
 const aiSandboxSub = () => (aiSandbox() === "yolobox" ? "welcome.ai.container.sub" : "welcome.ai.sandbox.sub");
@@ -57,25 +82,51 @@ function aiSetChoice(choice) {
   window.dispatchEvent(new Event("aichange"));
 }
 
-const aiWanted = (choice = aiChoice()) => aiWantedFor(choice, aiSandbox());
+/* OpenCode runs on this computer only. */
+const aiWanted = (choice = aiChoice()) => (choice !== "off" && aiUsesOpenCode() ? ["local"] : aiWantedFor(choice, aiSandbox()));
+
+/* Python and its modules, which the conversations' tools need on this
+   computer. */
+const aiHostReady = () => {
+  const items = (AIS.report?.items || []).filter((i) => i.key === "python" || AIS_MODULES.includes(i.key));
+  return items.length > 0 && items.every((i) => i.state === "ok");
+};
+
+/* OpenCode can run a conversation with `provider`: installed, signed in,
+   Python ready. */
+const aiOpenCodeReady = (provider = aiProvider()) =>
+  aiChoice() !== "off" && !!AIS.oc?.path && aiHostReady() && aiProviderSignedIn(provider, AIS.ocModels || []);
 
 /* The modes a conversation may use now. */
 function aiAllowed() {
   const r = AIS.report;
   if (!r) return [];
+  if (aiChoice() !== "off" && aiUsesOpenCode()) return aiOpenCodeReady() ? ["local"] : [];
   return aiWanted().filter((m) => r.ready[m]);
 }
 
 /* A conversation's engine is usable: its side chosen, its engine ready. */
 const aiEngineReady = (engine) => !!AIS.report?.ready[engine] && aiWantedFor(aiChoice(), aiSandbox()).map(aiSide).includes(aiSide(engine));
 
+/* A conversation can go on: an OpenCode one with its provider, a Claude
+   one as its engine allows. */
+const aiConversationReady = (c) => (c?.agent?.backend === "opencode" ? aiOpenCodeReady(c.agent.provider) : aiEngineReady(c.engine));
+
+/* OpenCode: whether it is installed, and the models of the providers
+   signed in (`opencode models`). */
+async function aiOpenCodeState() {
+  AIS.oc = await invoke("ai_opencode_status").catch(() => null);
+  AIS.ocModels = AIS.oc?.path ? await invoke("ia_opencode_models").catch(() => []) : [];
+  if (typeof chatOcModels !== "undefined") chatOcModels = null;
+}
+
 /* Runs the checks; `force` runs them again even if a report exists. */
 function aiCheck(force = false) {
   if (AIS.pending) return AIS.pending;
   if (AIS.report && !force) return Promise.resolve(AIS.report);
   AIS.pending = AIS.init
-    .then(() => invoke("ai_check", { scope: { yolobox: aiYoloboxScope() } }))
-    .then((r) => (AIS.report = r))
+    .then(() => Promise.all([invoke("ai_check", { scope: { yolobox: aiYoloboxScope() } }), aiOpenCodeState()]))
+    .then(([r]) => (AIS.report = r))
     .catch((e) => {
       toast(String(e), true);
       return AIS.report;
@@ -153,10 +204,48 @@ function aisRows(report, choice) {
   return rows;
 }
 
+/* With OpenCode: OpenCode itself, the provider's sign-in, then Python and
+   its modules as on this computer. */
+function aisRowsOpenCode(report) {
+  const oc = AIS.oc;
+  const provider = aiProvider();
+  const rows = [
+    {
+      key: "opencode",
+      modes: ["local"],
+      state: AIS.ocProgress ? "installing" : oc?.path ? "ok" : oc && !oc.available ? "unsupported" : "missing",
+      detail: oc?.path && oc.installed ? oc.version : null,
+    },
+  ];
+  if (provider !== "opencode")
+    rows.push({
+      key: "provider",
+      modes: ["local"],
+      state: !oc?.path ? "skipped" : aiProviderSignedIn(provider, AIS.ocModels || []) ? "ok" : "signed_out",
+      detail: aiProviderName(provider),
+    });
+  return [...rows, ...aisRows(report, "local").filter((r) => r.key === "python" || r.key === "modules")];
+}
+
+/* Installing OpenCode: the step and how far, in words. */
+function aisInstallText() {
+  const p = AIS.ocProgress || {};
+  if (p.phase === "download" && p.total) return tr("ais.opencode.downloading", { pct: 5 * Math.floor((20 * p.done) / p.total) });
+  if (p.phase === "verify") return tr("ais.opencode.verifying");
+  if (p.phase === "extract" || p.phase === "done") return tr("ais.opencode.extracting");
+  return tr("ais.opencode.starting");
+}
+
 /* The line beside an item's name. */
 function aisStatus(row, report) {
   const d = row.detail;
+  if (row.key === "provider") {
+    if (row.state === "ok") return tr("ais.provider.ok", { provider: d });
+    if (row.state === "skipped") return tr("ais.provider.after_opencode");
+  }
   switch (row.state) {
+    case "installing":
+      return aisInstallText();
     case "ok":
       if (row.key === "runtime") return tr("ais.runtime.running", { name: aisRuntimeName(d) });
       if (row.key === "sandbox_account") return tr("ais.sandbox_account.ok");
@@ -188,6 +277,20 @@ function aisHelp(row, report) {
   const cmd = (c) => ({ cmd: c });
   const link = (url, label) => ({ url, label });
   switch (`${row.key}:${row.state}`) {
+    case "opencode:missing":
+      return {
+        text: tr("ais.help.opencode", { size: fmtSize(AIS.oc?.download_size || 0) }),
+        items: [{ action: "oc-install", label: tr("ais.opencode.install"), primary: true }],
+      };
+    case "opencode:installing":
+      return { text: tr("ais.help.opencode_installing"), items: [{ action: "oc-cancel", label: tr("common.cancel") }] };
+    case "opencode:unsupported":
+      return { text: tr("ais.help.opencode_unsupported"), items: [{ url: "https://opencode.ai/docs/", label: "opencode.ai" }] };
+    case "provider:signed_out":
+      return {
+        text: tr("ais.help.provider", { provider: row.detail }),
+        items: [{ action: "oc-auth", label: tr("ais.provider.connect"), primary: true }],
+      };
     case "claude:missing":
       return {
         text: tr("ais.help.claude"),
@@ -254,10 +357,10 @@ function aisHelp(row, report) {
   return null;
 }
 
-const AIS_MARK = { ok: "✓", info: "·", signed_out: "!", skipped: "·" };
+const AIS_MARK = { ok: "✓", info: "·", signed_out: "!", skipped: "·", installing: "…" };
 const aisMark = (s) => AIS_MARK[s] || "✕";
 /* Row classes, prefixed: `.info` and `.warn` already style other things. */
-const aisKind = (s) => "ais-" + (s === "ok" ? "ok" : s === "info" || s === "skipped" ? "note" : s === "signed_out" ? "todo" : "bad");
+const aisKind = (s) => "ais-" + (s === "ok" ? "ok" : s === "info" || s === "skipped" ? "note" : s === "signed_out" || s === "installing" ? "todo" : "bad");
 
 /* Groups: what both modes need, then each mode. */
 function aisGroups(rows, choice) {
@@ -286,14 +389,15 @@ function aiRenderChecks(box, choice = aiChoice()) {
     return;
   }
   const wanted = aiWanted(choice);
-  const ready = wanted.filter((m) => r.ready[m]);
-  const rows = aisRows(r, choice);
+  const viaOpenCode = choice !== "off" && aiUsesOpenCode();
+  const ready = viaOpenCode ? (aiOpenCodeReady() ? ["local"] : []) : wanted.filter((m) => r.ready[m]);
+  const rows = viaOpenCode ? aisRowsOpenCode(r) : aisRows(r, choice);
   const todo = rows.filter((x) => x.state !== "ok" && x.state !== "info").length;
   const head = ready.length
     ? tr("ais.head.ready", { modes: ready.map((m) => tr("ais.mode." + m)).join(" · ") })
     : tr("ais.head.todo", { n: todo });
   let html = `<div class="ais-head ${ready.length ? "ok" : "bad"}">${esc(head)}</div>`;
-  for (const g of aisGroups(rows, choice)) {
+  for (const g of viaOpenCode ? [{ title: null, rows }] : aisGroups(rows, choice)) {
     if (!g.rows.length) continue;
     if (g.title) {
       const tag = g.mode ? `<span class="ais-tag ${r.ready[g.mode] ? "ok" : "bad"}">${esc(tr(r.ready[g.mode] ? "ais.tag.ready" : "ais.tag.blocked"))}</span>` : "";
@@ -313,7 +417,7 @@ function aiRenderChecks(box, choice = aiChoice()) {
               ? `<div class="ais-cmd"><code>${esc(h.cmd)}</code><button class="btn small" data-copy="${esc(h.cmd)}">${esc(tr("ais.copy"))}</button></div>`
               : h.url
                 ? `<button class="w-link" data-url="${esc(h.url)}">${esc(h.label)} ↗</button>`
-                : `<button class="btn small" data-action="${esc(h.action)}">${esc(h.label)}</button>`
+                : `<button class="btn small${h.primary ? " primary" : ""}" data-action="${esc(h.action)}">${esc(h.label)}</button>`
           )
           .join("")}</div>` : ""}
       </div>`;
@@ -335,8 +439,160 @@ document.addEventListener("click", async (e) => {
     invoke("plugin:opener|open_url", { url: b.dataset.url }).catch((err) => toast(String(err), true));
   } else if (b.dataset.action === "auth") {
     authOpen();
+  } else if (b.dataset.action === "oc-install") {
+    aiOpenCodeInstall();
+  } else if (b.dataset.action === "oc-cancel") {
+    invoke("ai_opencode_cancel").catch(() => {});
+  } else if (b.dataset.action === "oc-auth") {
+    authOpenOpenCode(aiProvider());
   }
+});
+
+/* ------------------------------------------------------------ OpenCode */
+
+/* Downloads and installs OpenCode, its progress in the checklists. */
+async function aiOpenCodeInstall() {
+  if (AIS.ocProgress) return;
+  AIS.ocProgress = { phase: "start", done: 0, total: 0 };
+  window.dispatchEvent(new Event("aichange"));
+  try {
+    await invoke("ai_opencode_install");
+  } catch (e) {
+    toast(String(e), true);
+  } finally {
+    AIS.ocProgress = null;
+    aiCheck(true);
+  }
+}
+
+/* Progress, redrawn at most every few frames: the checklist is small. */
+listen("opencode-progress", (e) => {
+  if (!AIS.ocProgress) return;
+  const before = aisInstallText();
+  AIS.ocProgress = e.payload;
+  if (aisInstallText() !== before) window.dispatchEvent(new Event("aichange"));
 });
 
 /* The account window may have signed Claude in: check again when it closes. */
 window.addEventListener("authchange", () => aiCheck(true));
+
+/* ------------------------------------------------------------ provider panel */
+
+/* The provider in words: "OpenCode · Free mode", "OpenAI · via OpenCode",
+   "Anthropic · Claude Code", or the AI switched off. */
+function aiProviderLabel(p = aiChoice() === "off" ? "off" : aiProvider()) {
+  if (p === "off") return tr("ai.prov.off_label");
+  if (p === "opencode") return tr("ai.prov.free");
+  if (p === "anthropic") return tr("ai.prov.anthropic");
+  return tr("ai.prov.via", { provider: aiProviderName(p) });
+}
+
+/* Providers offered by name under "Other provider"; any OpenCode id goes. */
+const AI_OTHER_PROVIDERS = ["google", "openrouter", "mistral", "groq", "deepseek", "xai", "github-copilot"];
+
+/* The provider choice, into `box`: the provider, its sign-in (the
+   provider's page where it has one), and an API key as a last resort.
+   `onChange(value)` hears every new choice; `value()` is the provider
+   chosen ("off" for no AI), null while "Other provider" names none. */
+function aiProviderPanel(box, { onChange = () => {} } = {}) {
+  box.innerHTML = `<div class="group ai-prov">
+    <label class="grow-row"><span class="k"><span>${esc(tr("ai.prov.label"))}</span><span class="sub" data-r="help"></span></span>
+      <select data-r="provider">
+        <option value="opencode">${esc(tr("ai.prov.free"))}</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">${esc(tr("ai.prov.anthropic"))}</option>
+        <option value="other">${esc(tr("ai.prov.other"))}</option>
+        <option value="off">${esc(tr("ai.prov.off"))}</option>
+      </select></label>
+    <label class="grow-row" data-r="other-row"><span class="k"><span>${esc(tr("ai.prov.other_id"))}</span><span class="sub">${esc(tr("ai.prov.other_id.sub"))}</span></span>
+      <input class="field" data-r="other" list="ai-prov-list" autocomplete="off" spellcheck="false" placeholder="openrouter" />
+      <datalist id="ai-prov-list">${AI_OTHER_PROVIDERS.map((p) => `<option value="${p}">${esc(aiProviderName(p))}</option>`).join("")}</datalist></label>
+    <div class="grow-row" data-r="connect-row"><span class="k"><span>${esc(tr("ai.prov.connect"))}</span><span class="sub" data-r="connect-sub"></span></span>
+      <button type="button" class="btn small" data-r="connect"></button></div>
+    <details class="grow-row stack" data-r="key-row"><summary>${esc(tr("ai.prov.key_other"))}</summary>
+      <div class="auth-paste-row"><input class="field" type="password" data-r="key" autocomplete="off" spellcheck="false" placeholder="${esc(tr("ai.prov.key"))}" />
+        <button type="button" class="btn small" data-r="key-save">${esc(tr("common.save"))}</button></div></details>
+  </div>`;
+  const q = (r) => box.querySelector(`[data-r="${r}"]`);
+  const sel = q("provider"), other = q("other");
+
+  const value = () => {
+    if (sel.value !== "other") return sel.value;
+    const id = other.value.trim().toLowerCase();
+    return AI_PROVIDER_RE.test(id) && id !== "anthropic" ? id : null;
+  };
+
+  const render = () => {
+    const v = value();
+    const s = sel.value;
+    q("other-row").classList.toggle("hidden", s !== "other");
+    q("help").textContent = tr(s === "anthropic" ? "ai.prov.help.anthropic" : s === "opencode" ? "ai.prov.help.free" : s === "off" ? "ai.prov.help.off" : "ai.prov.help.opencode");
+    const signIn = !!v && v !== "opencode" && v !== "off";
+    q("connect-row").classList.toggle("hidden", !signIn);
+    q("key-row").classList.toggle("hidden", !signIn || v === "anthropic");
+    if (!signIn) return;
+    const btn = q("connect");
+    if (v === "anthropic") {
+      q("connect-sub").textContent = tr("ai.prov.connect.anthropic");
+      btn.textContent = tr("ai.prov.connect_go");
+      btn.disabled = false;
+    } else if (!AIS.oc?.path) {
+      // Signing in goes through OpenCode: installed first, from here.
+      q("connect-sub").textContent = AIS.ocProgress ? aisInstallText() : tr("ai.prov.connect.needs_opencode");
+      btn.textContent = tr("ais.opencode.install");
+      btn.disabled = !!AIS.ocProgress || AIS.oc?.available === false;
+    } else {
+      const ok = aiProviderSignedIn(v, AIS.ocModels || []);
+      q("connect-sub").textContent = ok ? tr("ais.provider.ok", { provider: aiProviderName(v) }) : tr("ai.prov.connect.sub");
+      btn.textContent = tr(ok ? "ai.prov.connect_again" : "ai.prov.connect_go");
+      btn.disabled = false;
+    }
+  };
+
+  const changed = () => {
+    render();
+    onChange(value());
+  };
+  sel.addEventListener("change", () => {
+    changed();
+    if (sel.value === "other") other.focus();
+  });
+  other.addEventListener("input", changed);
+  q("connect").addEventListener("click", () => {
+    const v = value();
+    if (!v) return;
+    if (v === "anthropic") authOpen();
+    else if (!AIS.oc?.path) aiOpenCodeInstall();
+    else authOpenOpenCode(v);
+  });
+  q("key-save").addEventListener("click", async () => {
+    const v = value(), input = q("key");
+    if (!v || !input.value.trim()) return input.focus();
+    try {
+      await invoke("ai_opencode_set_key", { provider: v, key: input.value });
+      input.value = "";
+      q("key-row").open = false;
+      toast(tr("ai.prov.key_saved", { provider: aiProviderName(v) }));
+      aiCheck(true);
+    } catch (e) {
+      toast(String(e), true);
+    }
+  });
+
+  /* Shows a provider: one of the list, or "Other provider" with its id. */
+  const set = (p) => {
+    const listed = ["opencode", "openai", "anthropic", "off"].includes(p);
+    sel.value = listed ? p : "other";
+    other.value = listed ? "" : p;
+    render();
+  };
+  set(aiChoice() === "off" ? "off" : aiProvider());
+  return { value, set, render };
+}
+
+/* A choice of the panel, applied: a provider, or the AI switched off. */
+function aiApplyProvider(v) {
+  if (!v) return;
+  if (v === "off") aiSetChoice("off");
+  else aiSetProvider(v);
+}

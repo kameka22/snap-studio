@@ -238,9 +238,14 @@ function chatNote(text, kind = "") {
 function chatAuthFailed() {
   const c = IA.list.find((x) => x.id === CHAT.id);
   const engine = c?.engine || "local";
-  // OpenCode: its provider's sign-in lives in Settings.
+  // OpenCode: its provider signs in again, through OpenCode; the free
+  // models have no sign-in, Settings say what is wrong.
   const opencode = iaOnOpenCode(c);
-  const fix = opencode ? () => aiOpenSettings() : () => authOpen({ engine });
+  const fix = !opencode
+    ? () => authOpen({ engine })
+    : c.agent.provider === "opencode"
+      ? () => aiOpenSettings()
+      : () => authOpenOpenCode(c.agent.provider);
   const note = chatDiv("chat-note error", tr(opencode ? "chat.opencode_auth_failed" : "chat.auth_failed"));
   const btn = document.createElement("button");
   btn.className = "btn small chat-note-btn";

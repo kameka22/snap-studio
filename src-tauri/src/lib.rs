@@ -455,6 +455,12 @@ fn ai_opencode_cancel() {
     opencode_install::cancel();
 }
 
+/// A provider's API key for OpenCode, when it has no sign-in page.
+#[tauri::command]
+fn ai_opencode_set_key(provider: String, key: String) -> Result<(), String> {
+    opencode::set_key(&provider, &key).map_err(ui_err)
+}
+
 #[tauri::command]
 fn engine_remove() -> Result<engine::Status, String> {
     engine::remove().map_err(ui_err)
@@ -1884,7 +1890,7 @@ fn ia_list() -> Vec<ia::Conversation> {
 
 #[tauri::command]
 async fn ia_create(source: String, prompt: String, engine: String, model: Option<String>) -> Result<ia::Conversation, String> {
-    let model = creation_model(model)?;
+    let model = creation_model(model, &engine)?;
     // The source is converted to 3MF: a big mesh takes a while.
     off_main(move || {
         let c = ia::create(Path::new(&source), &prompt, &engine).map_err(ui_err)?;
@@ -1901,23 +1907,42 @@ fn ia_create_blank(
     bounds: Option<[f32; 3]>,
     model: Option<String>,
 ) -> Result<ia::Conversation, String> {
-    let model = creation_model(model)?;
+    let model = creation_model(model, &engine)?;
     let c = ia::create_blank(&prompt, &engine, Path::new(&dest), bounds).map_err(ui_err)?;
     with_model(c, model)
 }
 
 /// Model chosen in the creation sheet, checked before anything is created.
-/// Empty or none: the account's default.
-fn creation_model(model: Option<String>) -> Result<Option<String>, String> {
+/// Empty or none: the account's default. `provider/model` is an OpenCode
+/// model: the conversation then runs on this computer, OpenCode asking
+/// before commands.
+fn creation_model(model: Option<String>, engine: &str) -> Result<Option<String>, String> {
     match model.filter(|m| !m.is_empty()) {
+        Some(m) if opencode_model(&m).is_some() => {
+            if engine != "local" {
+                return Err(format!("OpenCode runs on this computer only, not in {engine}"));
+            }
+            Ok(Some(m))
+        }
         Some(m) if !chat::MODELS.contains(&m.as_str()) => Err(format!("unknown model: {m}")),
         m => Ok(m),
     }
 }
 
+/// `provider/model`, split; none for a Claude model.
+fn opencode_model(m: &str) -> Option<(&str, &str)> {
+    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c));
+    m.split_once('/').filter(|(p, rest)| ok(p) && !rest.is_empty() && rest.split('/').all(ok))
+}
+
 /// The new conversation with its model, kept for its first start.
-fn with_model(c: ia::Conversation, model: Option<String>) -> Result<ia::Conversation, String> {
+fn with_model(mut c: ia::Conversation, model: Option<String>) -> Result<ia::Conversation, String> {
     let Some(m) = model else { return Ok(c) };
+    if let Some((provider, model)) = opencode_model(&m) {
+        c.agent = ia::ConversationAgent::OpenCode { provider: provider.into(), model: model.into(), session_id: None };
+        ia::save(&c).map_err(ui_err)?;
+        return Ok(c);
+    }
     chat::set_model(&c.id, Some(&m)).map_err(ui_err)?;
     ia::get(&c.id).map_err(ui_err)
 }
@@ -2396,6 +2421,7 @@ pub fn run() {
             ai_opencode_status,
             ai_opencode_install,
             ai_opencode_cancel,
+            ai_opencode_set_key,
             ia_chat_running,
             ia_chat_close,
             ia_term_screen,
@@ -2525,10 +2551,21 @@ mod tests {
 
     #[test]
     fn creation_model_is_checked_first() {
-        assert_eq!(creation_model(None), Ok(None));
-        assert_eq!(creation_model(Some(String::new())), Ok(None));
-        assert_eq!(creation_model(Some("claude-opus-5-5".into())), Ok(Some("claude-opus-5-5".into())));
-        assert!(creation_model(Some("gpt-9".into())).is_err());
+        assert_eq!(creation_model(None, "sandbox"), Ok(None));
+        assert_eq!(creation_model(Some(String::new()), "sandbox"), Ok(None));
+        assert_eq!(creation_model(Some("claude-opus-5-5".into()), "sandbox"), Ok(Some("claude-opus-5-5".into())));
+        assert!(creation_model(Some("gpt-9".into()), "local").is_err());
+    }
+
+    #[test]
+    fn an_opencode_model_runs_on_this_computer() {
+        assert_eq!(creation_model(Some("opencode/big-pickle".into()), "local"), Ok(Some("opencode/big-pickle".into())));
+        assert!(creation_model(Some("opencode/big-pickle".into()), "sandbox").is_err());
+        assert_eq!(opencode_model("openrouter/anthropic/claude-x"), Some(("openrouter", "anthropic/claude-x")));
+        assert_eq!(opencode_model("claude-opus-5-5"), None);
+        assert_eq!(opencode_model("/big-pickle"), None);
+        assert_eq!(opencode_model("a b/c"), None);
+        assert_eq!(opencode_model("openai/"), None);
     }
 
     #[test]

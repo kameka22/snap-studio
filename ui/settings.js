@@ -105,7 +105,14 @@ function settingsShown() {
 
 /* ------------------------------------------------------------ AI */
 
+/* The provider panel, opened by "Change Provider"; applied by "Apply". */
+let setAiPanel = null;
+
 function setAiRender() {
+  $("set-ai-provider").textContent = aiProviderLabel();
+  // Claude's own settings: where it works, which sandbox.
+  $("set-ai-claude").classList.toggle("hidden", aiUsesOpenCode());
+  if (setAiPanel && !$("set-ai-panel").classList.contains("hidden")) setAiPanel.render();
   $("set-ai-mode").value = aiChoice();
   // Which sandbox: with a Sandbox side, and where the built-in one exists.
   const side = aiWanted().some((m) => m !== "local");
@@ -121,10 +128,28 @@ function setAiRender() {
 /* The AI's dot: a chosen mode is not ready. */
 function setAiFlag() {
   const r = AIS.report;
-  const flag = !!r && aiWanted().some((m) => !r.ready[m]);
+  const flag = !!r && (aiChoice() !== "off" && aiUsesOpenCode() ? !aiOpenCodeReady() : aiWanted().some((m) => !r.ready[m]));
   document.querySelector('#set-menu .set-cat[data-cat="ai"]').classList.toggle("flag", flag);
 }
 
+function setAiPanelShow(on) {
+  $("set-ai-panel").classList.toggle("hidden", !on);
+  $("set-ai-change").setAttribute("aria-expanded", String(on));
+  if (!on) return;
+  setAiPanel = aiProviderPanel($("set-ai-panel-box"), {
+    onChange: (v) => ($("set-ai-apply").disabled = !v),
+  });
+  $("set-ai-apply").disabled = !setAiPanel.value();
+  $("set-ai-panel-box").querySelector("select").focus();
+}
+$("set-ai-change").addEventListener("click", () => setAiPanelShow($("set-ai-panel").classList.contains("hidden")));
+$("set-ai-apply").addEventListener("click", () => {
+  const v = setAiPanel?.value();
+  if (!v) return;
+  setAiPanelShow(false);
+  aiApplyProvider(v);
+  toast(tr("ai.prov.applied", { provider: aiProviderLabel() }));
+});
 $("set-ai-mode").addEventListener("change", (e) => aiSetChoice(e.target.value));
 $("set-ai-sandbox").addEventListener("change", (e) => aiSetSandbox(e.target.value));
 $("set-ai-builtin-go").addEventListener("click", () => aiSetSandbox("builtin"));
@@ -140,6 +165,12 @@ window.addEventListener("aichange", () => {
 
 window.addEventListener("langchange", () => {
   if (setCurrent) tbSet("settings", tr("nav.settings"), setTitleOf(document.querySelector(`#set-stage .set-pane[data-cat="${setCurrent}"]`)));
+  // The panel's words are written by code: built again, keeping the choice.
+  if (setAiPanel && !$("set-ai-panel").classList.contains("hidden")) {
+    const v = setAiPanel.value();
+    setAiPanelShow(true);
+    if (v) setAiPanel.set(v);
+  }
   if (setCurrent === "ai") setAiRender();
 });
 
@@ -281,7 +312,7 @@ async function aboutLoad() {
 function aboutDetails() {
   const engine = typeof ENG !== "undefined" && ENG.status?.installed ? `Snapmaker Orca ${ENG.status.version}` : "—";
   const ai = AIS.report ? aiAllowed().join(", ") || "not ready" : "not checked";
-  return [`Language: ${LANG}`, `Slicing engine: ${engine}`, `AI: ${aiChoice()} (ready: ${ai})`].join("\n");
+  return [`Language: ${LANG}`, `Slicing engine: ${engine}`, `AI: ${aiChoice()}, ${aiProvider()} (ready: ${ai})`].join("\n");
 }
 
 /* Opens a page of the project; a bug report comes prefilled. */

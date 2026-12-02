@@ -105,6 +105,53 @@ pub fn parse_models(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Where OpenCode keeps its sign-ins: `$XDG_DATA_HOME/opencode/auth.json`,
+/// else `~/.local/share/opencode/auth.json`, on every system.
+fn auth_file() -> Option<PathBuf> {
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| dirs::home_dir().map(|h| h.join(".local").join("share")))?;
+    Some(data.join("opencode").join("auth.json"))
+}
+
+/// A provider's API key, kept where OpenCode keeps its own sign-ins: the
+/// last resort when the provider has no sign-in page.
+pub fn set_key(provider: &str, key: &str) -> Result<()> {
+    let key = key.trim();
+    if provider.is_empty() || !provider.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+        return Err(anyhow!("unknown provider: {provider}"));
+    }
+    if key.is_empty() || key.chars().any(char::is_whitespace) {
+        return Err(anyhow!("empty or malformed API key"));
+    }
+    let path = auth_file().ok_or_else(|| anyhow!("no home folder"))?;
+    write_key(&path, provider, key)
+}
+
+fn write_key(path: &std::path::Path, provider: &str, key: &str) -> Result<()> {
+    let mut all: serde_json::Map<String, Value> = match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| anyhow!("{}: {e}", path.display()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Default::default(),
+        Err(e) => return Err(e.into()),
+    };
+    all.insert(provider.to_string(), json!({ "type": "api", "key": key }));
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    {
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+        let mut f = opts.open(&tmp)?;
+        f.write_all(serde_json::to_string_pretty(&Value::Object(all))?.as_bytes())?;
+    }
+    std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
 // ------------------------------------------------------------ translation
 
 /// The view's name for an OpenCode tool, as Claude's tools are named.
@@ -693,6 +740,28 @@ pub fn close_all() {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_key_joins_the_other_sign_ins() {
+        let dir = std::env::temp_dir().join(format!("oc-auth-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("opencode").join("auth.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, r#"{"openai":{"type":"oauth","refresh":"r"}}"#).unwrap();
+        write_key(&path, "google", "k-123").unwrap();
+        let all: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(all["openai"]["type"], "oauth");
+        assert_eq!(all["google"], json!({ "type": "api", "key": "k-123" }));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        assert!(set_key("bad provider", "k").is_err());
+        assert!(set_key("google", "  ").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]
