@@ -205,7 +205,8 @@ do the job:
   next, in a memory you can read, edit or clear in Settings › AI, where the
   model, how full the conversation is and **New conversation** are too.
 
-Snappy needs the AI (Claude Code). It is offered at first launch, and once
+Snappy needs the AI, and answers with the provider chosen in Settings › AI.
+It is offered at first launch, and once
 to those who already had the app. Its context never carries a printer
 serial number, an IP address, a hostname or a file path.
 

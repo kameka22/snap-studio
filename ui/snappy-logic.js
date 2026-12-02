@@ -13,7 +13,7 @@ const snappyToolName = (name) => String(name || "").replace(SNAPPY_SERVER, "");
 /* What an event of the conversation shows, as a list of items:
    { kind: "user" | "assistant", text }, { kind: "tool", id, name },
    { kind: "tool_done", id, error }, { kind: "end", stopped, error },
-   { kind: "exited" }, { kind: "auth" }. */
+   { kind: "exited" }, { kind: "auth", opencode }, { kind: "retry", n, error }. */
 function snappyItems(ev) {
   const out = [];
   switch (ev?.type) {
@@ -45,7 +45,11 @@ function snappyItems(ev) {
       out.push({ kind: "exited" });
       break;
     case "auth_failed":
-      out.push({ kind: "auth" });
+      out.push({ kind: "auth", opencode: !!ev.opencode });
+      break;
+    case "system":
+      // OpenCode tries the provider again by itself.
+      if (ev.subtype === "opencode_retry") out.push({ kind: "retry", n: ev.attempt, error: ev.error || "" });
       break;
   }
   return out;

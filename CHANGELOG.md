@@ -26,7 +26,11 @@ with its packages for macOS, Windows and Linux. What comes next:
 - **The AI step of the welcome is simpler**: one line, the free mode ready
   to go, and the checklist of what this computer still needs. Anthropic
   (Claude) stays available as a provider, and those who already use Claude
-  keep their setup unchanged. Snappy still uses Claude.
+  keep their setup unchanged.
+- **Snappy answers with the provider chosen** (#120): the free models, or
+  any provider through OpenCode, in the default model of Settings → AI. It
+  keeps only the app's own tools and approvals; a new conversation starts
+  when the provider changes between Claude and OpenCode.
 - **What changed in the AI, said once after the update**: those who had
   the app before see a short notice at the first launch of this version,
   with their current setup kept as it is and a button to change it in
@@ -53,6 +57,11 @@ with its packages for macOS, Windows and Linux. What comes next:
   picker, and short model groups in Create support arrow-key navigation.
 - **OpenCode conversations** (#120): Apply the selected model before the
   first message, and honor Stop while OpenCode is starting.
+- **OpenCode conversations that never answered** (#120): Snap Studio now
+  installs and speaks OpenCode 2.4.3. The model is chosen the way OpenCode 2
+  expects, a provider OpenCode keeps retrying is said in the chat instead of
+  leaving the dots running, tool names and files show again, and API keys
+  and provider sign-ins reach OpenCode 2's own credential store.
 
 ## [0.21.0] — 2026-12-01
 

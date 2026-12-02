@@ -1160,6 +1160,7 @@
   "chat.stopped": "Stopped.",
   "chat.exited": "Claude stopped. Sending a message starts it again.",
   "chat.opencode_exited": "OpenCode stopped. Sending a message starts it again.",
+  "chat.opencode_retry": "The AI provider did not answer ({error}). OpenCode tries again (attempt {n})… Stop to give up.",
   "chat.refused": "The model declined to answer this request.",
   "chat.retry": "Claude is unreachable, retrying ({n}/{max})…",
   "chat.version": "Version {n} installed",

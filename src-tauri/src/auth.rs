@@ -481,7 +481,8 @@ pub fn term_argv(kind: &str) -> Result<Vec<String>> {
             return Err(anyhow!("unknown provider: {provider}"));
         }
         let opencode = crate::opencode::program().ok_or_else(|| anyhow!(crate::t!("err.no_opencode")))?;
-        return Ok(vec![opencode.to_string_lossy().to_string(), "auth".into(), "login".into(), "--provider".into(), provider.into()]);
+        // OpenCode 2 takes the provider (its integration) as an argument.
+        return Ok(vec![opencode.to_string_lossy().to_string(), "auth".into(), "login".into(), provider.into()]);
     }
     let tools = Tools::detect();
     let claude = tools.claude.ok_or_else(|| anyhow!(crate::t!("err.no_claude")))?.to_string_lossy().to_string();
@@ -529,7 +530,7 @@ mod tests {
         assert!(term_argv("opencode:../x y").is_err());
         if crate::opencode::program().is_some() {
             let argv = term_argv("opencode:github-copilot").unwrap();
-            assert_eq!(&argv[1..], ["auth", "login", "--provider", "github-copilot"]);
+            assert_eq!(&argv[1..], ["auth", "login", "github-copilot"]);
         }
     }
 

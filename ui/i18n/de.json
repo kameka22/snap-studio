@@ -1163,6 +1163,7 @@
   "chat.stopped": "Gestoppt.",
   "chat.exited": "Claude wurde beendet. Eine Nachricht startet es neu.",
   "chat.opencode_exited": "OpenCode wurde beendet. Eine neue Nachricht startet es wieder.",
+  "chat.opencode_retry": "Der KI-Anbieter hat nicht geantwortet ({error}). OpenCode versucht es erneut (Versuch {n})… Zum Abbrechen stoppen.",
   "chat.refused": "Das Modell hat diese Anfrage abgelehnt.",
   "chat.retry": "Claude ist nicht erreichbar, neuer Versuch ({n}/{max}) …",
   "chat.version": "Version {n} eingesetzt",

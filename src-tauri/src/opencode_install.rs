@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter};
 
 /// The OpenCode version installed by the app.
-pub const VERSION: &str = "1.19.6";
+pub const VERSION: &str = "2.4.3";
 const RELEASES: &str = "https://github.com/anomalyco/opencode/releases/download";
 
 /// One platform's archive: name, size, SHA-256.
@@ -27,48 +27,52 @@ struct Asset {
     sha256: &'static str,
 }
 
-/// The archives of `VERSION` (`gh release view v1.19.6 --repo anomalyco/opencode`).
+/// The archives of `VERSION` (`gh release view v2.4.3 --repo anomalyco/opencode`).
 const ASSETS: [Asset; 9] = [
     Asset {
         name: "opencode-darwin-arm64.zip",
-        size: 64_493_115,
-        sha256: "c0be3f34dde2fdcb31b25120f303c6ed5b69b828f16e5e0fbecff21a882adda1",
+        size: 114_965_807,
+        sha256: "81a7abcf4587e2d48ff814206a41ae9ff3937efec155eb4e74d4ba034e678233",
     },
-    Asset { name: "opencode-darwin-x64.zip", size: 69_315_249, sha256: "39aabb10005059f80f007a119a33405dcd46325300993eb6cbcc961c7243dd31" },
+    Asset {
+        name: "opencode-darwin-x64.zip",
+        size: 115_157_388,
+        sha256: "59b31589021b96f6817e04c6e4d0ca5ee929233a39e11aec35f1fb89b8277aac",
+    },
     Asset {
         name: "opencode-darwin-x64-baseline.zip",
-        size: 69_315_248,
-        sha256: "5f08d3f7d7555fdef8025f57aef89c5bc2448460827d4e225f815a308ce6976b",
+        size: 115_157_394,
+        sha256: "ca22a1deb848ed90fd2bed5536f9ad0257c7273313132f7e3a40bb4461fec098",
     },
     Asset {
         name: "opencode-linux-arm64.tar.gz",
-        size: 78_729_407,
-        sha256: "5b68c1f4c5e75b4134e664cc8f36d634d64208d4fcfe5bcf3b48bab699c2dbac",
+        size: 128_656_842,
+        sha256: "6c7390a391917b0c241a1530b2efb40ac7255d9a2c49dd363f5c7dc8178adaeb",
     },
     Asset {
         name: "opencode-linux-x64.tar.gz",
-        size: 79_862_500,
-        sha256: "47734e08968b30cc22a0bffb6d9feeed76ad4aa743213a12122040392d09a057",
+        size: 130_429_864,
+        sha256: "1bf509e8055b00693bf14d1623fd74712a7c6c107565e2acf38044944e7535d7",
     },
     Asset {
         name: "opencode-linux-x64-baseline.tar.gz",
-        size: 79_862_500,
-        sha256: "8443113b3f3dfebf8b0fa91c4377e5519a62b9231732d9344a5df001e4a852b3",
+        size: 130_429_864,
+        sha256: "1bf509e8055b00693bf14d1623fd74712a7c6c107565e2acf38044944e7535d7",
     },
     Asset {
         name: "opencode-windows-arm64.zip",
-        size: 75_991_503,
-        sha256: "dc72cf0cc9d5b434607e83efc4d172b19020bbc749842681fa195a4c051a4deb",
+        size: 125_112_258,
+        sha256: "60318d6b6eaf8d5d11d76553452fe0fa516b4c1068843344ab13550b4afb7651",
     },
     Asset {
         name: "opencode-windows-x64.zip",
-        size: 81_943_749,
-        sha256: "fa31c9ec0bac7611ab12699ef8e2fc4c173fb95ac977b09b189b255b8f559bcc",
+        size: 132_301_057,
+        sha256: "4b78df40b66b70bb1f7c02690294d4a0467c38f4563b2f35309b402bc77ad92d",
     },
     Asset {
         name: "opencode-windows-x64-baseline.zip",
-        size: 81_943_750,
-        sha256: "d4fc63f09bd14ee2308c05d34c231a8d09c3e945fd2e86ef4ea1a41b31dd1830",
+        size: 132_301_056,
+        sha256: "a065b729123d395d0d25816bc950e90b09008a2ed48cbce397f019b2711a1a53",
     },
 ];
 

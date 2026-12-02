@@ -1130,6 +1130,7 @@
   "chat.stopped": "停止しました。",
   "chat.exited": "Claude が停止しました。メッセージを送ると再開します。",
   "chat.opencode_exited": "OpenCode が停止しました。メッセージを送ると再び起動します。",
+  "chat.opencode_retry": "AI プロバイダーが応答しませんでした（{error}）。OpenCode が再試行しています（{n} 回目）… 中止するには停止してください。",
   "chat.refused": "モデルはこのリクエストへの回答を拒否しました。",
   "chat.retry": "Claude に接続できません。再試行中 ({n}/{max})…",
   "chat.version": "バージョン {n} を反映しました",

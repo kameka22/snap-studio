@@ -1926,13 +1926,13 @@ fn ia_create_blank(
 /// before commands.
 fn creation_model(model: Option<String>, engine: &str, provider: Option<&str>) -> Result<Option<String>, String> {
     if let Some(provider) = provider {
-        let model_provider = model.as_deref().and_then(opencode_model).map(|(p, _)| p);
+        let model_provider = model.as_deref().and_then(opencode::split_model).map(|(p, _)| p);
         if (provider != "anthropic" && model_provider != Some(provider)) || (provider == "anthropic" && model_provider.is_some()) {
             return Err(t!("settings.ai.model.none"));
         }
     }
     match model.filter(|m| !m.is_empty()) {
-        Some(m) if opencode_model(&m).is_some() => {
+        Some(m) if opencode::split_model(&m).is_some() => {
             if engine != "local" {
                 return Err(format!("OpenCode runs on this computer only, not in {engine}"));
             }
@@ -1943,16 +1943,10 @@ fn creation_model(model: Option<String>, engine: &str, provider: Option<&str>) -
     }
 }
 
-/// `provider/model`, split; none for a Claude model.
-fn opencode_model(m: &str) -> Option<(&str, &str)> {
-    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c));
-    m.split_once('/').filter(|(p, rest)| ok(p) && !rest.is_empty() && rest.split('/').all(ok))
-}
-
 /// The new conversation with its model, kept for its first start.
 fn with_model(mut c: ia::Conversation, model: Option<String>) -> Result<ia::Conversation, String> {
     let Some(m) = model else { return Ok(c) };
-    if let Some((provider, model)) = opencode_model(&m) {
+    if let Some((provider, model)) = opencode::split_model(&m) {
         c.agent = ia::ConversationAgent::OpenCode { provider: provider.into(), model: model.into(), session_id: None };
         ia::save(&c).map_err(ui_err)?;
         return Ok(c);
@@ -2578,11 +2572,11 @@ mod tests {
         assert!(creation_model(None, "local", Some("opencode")).is_err());
         assert!(creation_model(Some("openai/gpt-5".into()), "local", Some("opencode")).is_err());
         assert!(creation_model(Some("opencode/big-pickle".into()), "local", Some("opencode")).is_ok());
-        assert_eq!(opencode_model("openrouter/anthropic/claude-x"), Some(("openrouter", "anthropic/claude-x")));
-        assert_eq!(opencode_model("claude-opus-5-5"), None);
-        assert_eq!(opencode_model("/big-pickle"), None);
-        assert_eq!(opencode_model("a b/c"), None);
-        assert_eq!(opencode_model("openai/"), None);
+        assert_eq!(opencode::split_model("openrouter/anthropic/claude-x"), Some(("openrouter", "anthropic/claude-x")));
+        assert_eq!(opencode::split_model("claude-opus-5-5"), None);
+        assert_eq!(opencode::split_model("/big-pickle"), None);
+        assert_eq!(opencode::split_model("a b/c"), None);
+        assert_eq!(opencode::split_model("openai/"), None);
     }
 
     #[test]

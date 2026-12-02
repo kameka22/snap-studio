@@ -464,6 +464,9 @@ function chatHandle(ev, live) {
       if (ev.subtype === "api_retry" && live && ev.error !== "authentication_failed") {
         chatNote(tr("chat.retry", { n: ev.attempt, max: ev.max_retries }), "muted");
       }
+      // OpenCode tries the provider again by itself, until it gives up or
+      // the turn is stopped.
+      if (ev.subtype === "opencode_retry" && live) chatNote(tr("chat.opencode_retry", { n: ev.attempt, error: ev.error || "" }), "muted");
       break;
     case "stream_event": {
       const e = ev.event || {};

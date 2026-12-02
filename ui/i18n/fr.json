@@ -1163,6 +1163,7 @@
   "chat.stopped": "Arrêté.",
   "chat.exited": "Claude s'est arrêté. Envoyer un message le relance.",
   "chat.opencode_exited": "OpenCode s'est arrêté. Envoyer un message le relance.",
+  "chat.opencode_retry": "Le fournisseur d'IA n'a pas répondu ({error}). OpenCode réessaie (tentative {n})… Arrêtez pour abandonner.",
   "chat.refused": "Le modèle a refusé de répondre à cette demande.",
   "chat.retry": "Claude est injoignable, nouvel essai ({n}/{max})…",
   "chat.version": "Version {n} installée",

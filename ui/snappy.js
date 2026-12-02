@@ -229,7 +229,14 @@ Object.assign(SNAP_PAGE, {
   close: snappyClose,
   wide: () => snappyWide(!$("snappy").classList.contains("wide")),
   mood: snappyMood,
-  auth: () => authOpen({ engine: "local" }),
+  // Snappy answers with the provider chosen (ai-setup.js): Claude signs in
+  // here, a provider through OpenCode, the free models in Settings.
+  auth: () => {
+    const p = aiProvider();
+    if (!aiUsesOpenCode()) authOpen({ engine: "local" });
+    else if (p === "opencode") aiOpenSettings();
+    else authOpenOpenCode(p);
+  },
 });
 
 /* ------------------------------------------------------------ the page's side */

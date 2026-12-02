@@ -56,7 +56,7 @@ function aiSetProvider(provider) {
   save();
   (AIS.pending || Promise.resolve()).then(() => aiCheck(true));
   window.dispatchEvent(new Event("aichange"));
-  // Back on Claude: Snappy takes the default model again.
+  // Snappy takes the provider's default model.
   aiSnappyModelSync();
 }
 
@@ -120,6 +120,8 @@ async function aiOpenCodeState() {
   AIS.oc = await invoke("ai_opencode_status").catch(() => null);
   AIS.ocModels = AIS.oc?.path ? await invoke("ia_opencode_models").catch(() => []) : [];
   if (typeof chatOcModels !== "undefined") chatOcModels = null;
+  // Snappy's model may only be known now.
+  aiSnappyModelSync();
 }
 
 /* ------------------------------------------------------------ default model
@@ -159,24 +161,27 @@ function aiSetDefaultModel(model) {
   try {
     localStorage.setItem(opencode ? AI_OC_MODEL_KEY : AI_MODEL_KEY, model || "");
   } catch {}
-  if (!opencode) aiSnappyModelSync();
+  aiSnappyModelSync();
   window.dispatchEvent(new Event("aichange"));
 }
 
-/* Snappy answers with Claude: its model is the default one. Snappy's own
+/* Snappy answers with the provider chosen, in its default model: Claude's,
+   or a provider's through OpenCode ("provider/model"). Snappy's own Claude
    choice, from before there was one default, becomes it when none was
    ever made for Create. */
 async function aiSnappyModelSync() {
-  if (aiUsesOpenCode()) return;
   const has = await invoke("snappy_model").catch(() => undefined);
   if (has === undefined) return;
-  if (aiLs(AI_MODEL_KEY) === null && has && typeof CHAT_MODELS !== "undefined" && CHAT_MODELS.some(([m]) => m === has)) {
+  const opencode = aiUsesOpenCode();
+  if (!opencode && aiLs(AI_MODEL_KEY) === null && has && typeof CHAT_MODELS !== "undefined" && CHAT_MODELS.some(([m]) => m === has)) {
     try {
       localStorage.setItem(AI_MODEL_KEY, has);
     } catch {}
     window.dispatchEvent(new Event("aichange"));
   }
-  const want = aiDefaultModel("anthropic") || null;
+  const want = aiDefaultModel() || null;
+  // The provider's models not listed yet: synced once they are.
+  if (opencode && !want) return;
   if ((has || null) === want) return;
   await invoke("snappy_set_model", { model: want }).catch((e) => console.warn("Snappy model:", e));
 }

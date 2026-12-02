@@ -233,7 +233,8 @@ de le faire :
   Réglages › IA, avec le modèle, le remplissage de la conversation et
   **Nouvelle conversation**.
 
-Snappy a besoin de l'IA (Claude Code). Il est proposé au premier lancement,
+Snappy a besoin de l'IA, et répond avec le fournisseur choisi dans
+Réglages › IA. Il est proposé au premier lancement,
 et une fois à ceux qui avaient déjà l'app. Son contexte ne contient jamais
 de numéro de série d'imprimante, d'adresse IP, de nom d'hôte ni de chemin
 de fichier.

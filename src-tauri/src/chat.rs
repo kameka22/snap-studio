@@ -792,6 +792,9 @@ fn start_opencode(app: &AppHandle, c: &Conversation, prompt: String) -> Result<(
         cwd: crate::ia::workspace(&c.id),
         session_id: session_id.clone(),
         model: format!("{provider}/{model}"),
+        config: crate::opencode::config(),
+        mcp_servers: Vec::new(),
+        envs: Vec::new(),
     };
     let id = c.id.clone();
     let keep = Box::new(move |sid: &str| {

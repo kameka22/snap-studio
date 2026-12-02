@@ -1,7 +1,8 @@
 //! Snappy: the in-app workshop assistant.
 //!
 //! One persistent conversation with a durable memory, over the shared
-//! Claude engine (`claude_pty.rs`) — a thin wrapper, no protocol of its
+//! Claude engine (`claude_pty.rs`), or over OpenCode (`opencode.rs`) when
+//! its model is another provider's — a thin wrapper, no protocol of its
 //! own. Snappy lives in `~/.config/snap-studio/snappy/`: its log
 //! (`chat.jsonl`), its memory (`MEMORY.md`, written by Snappy itself), its
 //! instructions, its session id. It runs only while the app is open.
@@ -95,8 +96,10 @@ your memory and the app's current context.\n"
 }
 
 /// The instructions file, written for the user to see what Snappy is told.
+/// OpenCode reads them from the folder's `AGENTS.md`.
 fn write_instructions(lang: &str) {
     let _ = std::fs::write(instructions_path(), identity(lang));
+    let _ = std::fs::write(root().join("AGENTS.md"), identity(lang));
 }
 
 // ------------------------------------------------------------ memory
@@ -222,33 +225,60 @@ pub fn set_enabled(on: bool) {
     save_state(&st);
     if !on {
         crate::snappy_tools::refuse_all();
-        claude_pty::close(KEY);
+        close_engine();
     }
 }
 
-/// Snappy's model (Settings › AI); none: the account's default.
+/// A model Snappy may use: one of Claude's (`chat::MODELS`), or a
+/// provider's through OpenCode (`provider/model`).
+fn known_model(m: &str) -> bool {
+    crate::chat::MODELS.contains(&m) || crate::opencode::split_model(m).is_some()
+}
+
+/// Snappy's model (Settings › AI, the default model of the provider
+/// chosen); none: Claude with the account's default.
 pub fn model() -> Option<String> {
-    state()["model"].as_str().filter(|m| crate::chat::MODELS.contains(m)).map(String::from)
+    state()["model"].as_str().filter(|m| known_model(m)).map(String::from)
+}
+
+/// Snappy answers through OpenCode: its model is a provider's.
+fn on_opencode(model: Option<&str>) -> bool {
+    model.is_some_and(|m| crate::opencode::split_model(m).is_some())
 }
 
 /// Sets Snappy's model. A running Snappy closes so its next message
 /// resumes with it — at once when idle, once its answer ends otherwise.
 pub fn set_model(model: Option<&str>) -> Result<()> {
     if let Some(m) = model {
-        if !crate::chat::MODELS.contains(&m) {
+        if !known_model(m) {
             return Err(anyhow!("unknown model: {m}"));
         }
     }
     let mut st = state();
+    if st["model"].as_str() == model {
+        return Ok(());
+    }
     st["model"] = model.map(|m| json!(m)).unwrap_or(Value::Null);
     save_state(&st);
-    if claude_pty::is_busy(KEY) {
+    if is_busy() {
         RESTART.store(true, std::sync::atomic::Ordering::SeqCst);
-    } else if claude_pty::is_open(KEY) {
+    } else if is_open() {
         crate::snappy_tools::refuse_all();
-        claude_pty::close(KEY);
+        close_engine();
     }
     Ok(())
+}
+
+/// Snappy's Claude or OpenCode is running.
+fn is_open() -> bool {
+    claude_pty::is_open(KEY) || crate::opencode::is_open(KEY)
+}
+
+/// Ends Snappy's Claude or OpenCode. Nothing is lost: the next message
+/// resumes the session.
+fn close_engine() {
+    claude_pty::close(KEY);
+    crate::opencode::close(KEY);
 }
 
 /// Close once the answer ends (the model changed meanwhile).
@@ -277,10 +307,21 @@ fn listener() -> claude_pty::Listener {
     Arc::new(move |event: Value| {
         if event["type"] == "control_request" {
             if let Some(rid) = event["request_id"].as_str() {
-                let deny = claude_pty::permission_decision(false, None, None, &crate::t!("chat.denied_by_user"));
-                let _ = claude_pty::answer(KEY, rid, &deny);
+                if crate::opencode::is_open(KEY) {
+                    let _ = crate::opencode::answer(KEY, rid, false, false);
+                } else {
+                    let deny = claude_pty::permission_decision(false, None, None, &crate::t!("chat.denied_by_user"));
+                    let _ = claude_pty::answer(KEY, rid, &deny);
+                }
             }
             return;
+        }
+        // OpenCode says how full its context is with each answer (Claude's
+        // transcript says it for Claude: `usage`).
+        if event["type"] == "result" && event["usage"]["size"].as_u64().is_some_and(|s| s > 0) {
+            let mut st = state();
+            st["opencode_usage"] = json!({ "used": event["usage"]["used"], "size": event["usage"]["size"] });
+            save_state(&st);
         }
         if event["type"] == "exited" {
             crate::snappy_tools::refuse_all();
@@ -289,9 +330,10 @@ fn listener() -> claude_pty::Listener {
         }
         if event["type"] == "result" && RESTART.swap(false, std::sync::atomic::Ordering::SeqCst) {
             // Closing from now on, before the answer reaches the card: a
-            // message sent right after starts the new Claude.
+            // message sent right after starts the new Claude or OpenCode.
             claude_pty::retire(KEY);
-            std::thread::spawn(|| claude_pty::close(KEY));
+            crate::opencode::retire(KEY);
+            std::thread::spawn(close_engine);
         }
         if !matches!(event["type"].as_str(), Some("exited" | "auth_failed")) {
             log_append(std::slice::from_ref(&event));
@@ -365,12 +407,12 @@ pub fn tool_timeout_ms() -> u128 {
 }
 
 pub fn is_busy() -> bool {
-    claude_pty::is_busy(KEY)
+    claude_pty::is_busy(KEY) || crate::opencode::is_busy(KEY)
 }
 
-/// Sends a message with the app's `context` and its `images`: typed into
-/// the waiting CLI, or the prompt of a new one (Snappy's session resumed
-/// when it exists).
+/// Sends a message with the app's `context` and its `images`: to the
+/// running Claude or OpenCode, or the prompt of a new one (Snappy's session
+/// resumed when it exists). Snappy's model says which (`on_opencode`).
 pub fn send(text: &str, context: &Value, images: &[crate::chat::Attachment]) -> Result<()> {
     static GATE: OnceLock<Mutex<()>> = OnceLock::new();
     let _gate = GATE.get_or_init(|| Mutex::new(())).lock().unwrap();
@@ -383,40 +425,90 @@ pub fn send(text: &str, context: &Value, images: &[crate::chat::Attachment]) -> 
     let names = crate::snappy_eyes::save_attachments(images)?;
     let prompt = turn_text(&with_images(text, &names), context);
     claude_pty::check_prompt(&prompt)?;
-    if claude_pty::is_open(KEY) {
+    let model = model();
+    if crate::opencode::is_open(KEY) {
+        crate::opencode::prompt(KEY, &prompt)?;
+    } else if claude_pty::is_open(KEY) {
         claude_pty::inject_prompt(KEY, &prompt)?;
+    } else if on_opencode(model.as_deref()) {
+        start_opencode(prompt, model.as_deref().unwrap_or_default())?;
     } else {
-        let claude = crate::util::which("claude").ok_or_else(|| anyhow!(crate::t!("err.no_claude")))?;
-        let mcp = crate::snappy_mcp::ensure_started()?;
-        let dir = root();
-        let lang = crate::i18n::lang();
-        write_instructions(&lang);
-        if let Err(e) = claude_pty::pretrust(&dir) {
-            eprintln!("[snappy] folder not pre-trusted: {e}");
-        }
-        let id = session_id();
-        let resume = crate::ia::session_file_in(&dir, &id).is_file();
-        // A conversation whose Claude session is gone (Claude Code deletes
-        // its transcripts after `cleanupPeriodDays`, 30 days by default):
-        // the card still shows it, Snappy no longer remembers it. Said once,
-        // in the conversation.
-        if !resume && !history().is_empty() {
-            let note = json!({ "type": "note", "kind": "forgotten" });
-            log_append(std::slice::from_ref(&note));
-            emit(vec![note]);
-        }
-        // Claude connects to its MCP servers after it starts: the message
-        // waits for the tools, then is typed in, rather than leave as the
-        // launch prompt without them.
-        crate::snappy_mcp::reset_listed();
-        claude_pty::start(launch(&claude, &mcp, &id, resume, String::new(), &lang, model().as_deref()), listener(), None)?;
-        if !crate::snappy_mcp::wait_listed(MCP_WAIT) {
-            eprintln!("[snappy] the tools were not listed in time");
-        }
-        claude_pty::inject_prompt(KEY, &prompt)?;
+        start_claude(prompt, model.as_deref())?;
     }
     log_append(&[logged_message(text, &names)]);
     Ok(())
+}
+
+/// A conversation the model no longer remembers (its session gone, or
+/// another engine): the card still shows it. Said once, in the conversation.
+fn note_forgotten() {
+    if history().is_empty() {
+        return;
+    }
+    let note = json!({ "type": "note", "kind": "forgotten" });
+    log_append(std::slice::from_ref(&note));
+    emit(vec![note]);
+}
+
+/// A new Claude for Snappy, its session resumed when there is one, then
+/// `prompt` typed in.
+fn start_claude(prompt: String, model: Option<&str>) -> Result<()> {
+    let claude = crate::util::which("claude").ok_or_else(|| anyhow!(crate::t!("err.no_claude")))?;
+    let mcp = crate::snappy_mcp::ensure_started()?;
+    let dir = root();
+    let lang = crate::i18n::lang();
+    write_instructions(&lang);
+    if let Err(e) = claude_pty::pretrust(&dir) {
+        eprintln!("[snappy] folder not pre-trusted: {e}");
+    }
+    let id = session_id();
+    let resume = crate::ia::session_file_in(&dir, &id).is_file();
+    // Claude Code deletes its transcripts after `cleanupPeriodDays`, 30
+    // days by default.
+    if !resume {
+        note_forgotten();
+    }
+    // Claude connects to its MCP servers after it starts: the message
+    // waits for the tools, then is typed in, rather than leave as the
+    // launch prompt without them.
+    crate::snappy_mcp::reset_listed();
+    claude_pty::start(launch(&claude, &mcp, &id, resume, String::new(), &lang, model), listener(), None)?;
+    if !crate::snappy_mcp::wait_listed(MCP_WAIT) {
+        eprintln!("[snappy] the tools were not listed in time");
+    }
+    claude_pty::inject_prompt(KEY, &prompt)
+}
+
+/// A new OpenCode for Snappy (`model`: `provider/model`) with `prompt` as
+/// its first message: its ACP session loaded again when it has one, the
+/// app's MCP server given to the session, none of OpenCode's own tools
+/// (`opencode::snappy_config`).
+fn start_opencode(prompt: String, model: &str) -> Result<()> {
+    let program = crate::opencode::program().ok_or_else(|| anyhow!(crate::t!("err.no_opencode")))?;
+    let lang = crate::i18n::lang();
+    write_instructions(&lang);
+    let session_id = state()["opencode_session"].as_str().map(String::from);
+    if session_id.is_none() {
+        note_forgotten();
+    }
+    let spec = crate::opencode::Spec {
+        key: KEY.into(),
+        program,
+        cwd: root(),
+        session_id,
+        model: model.into(),
+        config: crate::opencode::snappy_config(),
+        mcp_servers: vec![crate::snappy_mcp::acp_server()?],
+        // No instructions or skills from the user's Claude Code setup: only
+        // the app's (`AGENTS.md`), as for Snappy's Claude.
+        envs: vec![("OPENCODE_DISABLE_CLAUDE_CODE".into(), "1".into())],
+    };
+    let keep = Box::new(|sid: &str| {
+        let mut st = state();
+        st["opencode_session"] = json!(sid);
+        save_state(&st);
+    });
+    crate::opencode::start(spec, prompt, listener(), keep)
 }
 
 /// The message with its images named, for Claude (which looks at them with
@@ -486,24 +578,40 @@ pub fn usage_of(transcript: &str) -> Usage {
     Usage { used, window, percent: (used as f64 * 100.0 / window as f64).min(100.0) }
 }
 
-/// Snappy's conversation's context use.
+/// The context use OpenCode last reported (`used` of `size` tokens).
+fn usage_reported(st: &Value) -> Usage {
+    let used = st["used"].as_u64().unwrap_or(0);
+    let window = st["size"].as_u64().filter(|s| *s > 0).unwrap_or(200_000);
+    Usage { used, window, percent: (used as f64 * 100.0 / window as f64).min(100.0) }
+}
+
+/// Snappy's conversation's context use: Claude's transcript, or what
+/// OpenCode reported with its last answer.
 pub fn usage() -> Usage {
+    if on_opencode(model().as_deref()) {
+        return usage_reported(&state()["opencode_usage"]);
+    }
     let id = session_id();
     usage_of(&std::fs::read_to_string(crate::ia::session_file_in(&root(), &id)).unwrap_or_default())
 }
 
-/// A new conversation: the current one (Snappy's log and its Claude
-/// session) is deleted, and the next message starts afresh. The memory
-/// stays: it is all Snappy keeps.
+/// A new conversation: the current one (Snappy's log and its Claude or
+/// OpenCode session) is deleted, and the next message starts afresh. The
+/// memory stays: it is all Snappy keeps. OpenCode's session stays in
+/// OpenCode's own storage, no longer loaded.
 pub fn reset() -> Result<()> {
     crate::snappy_tools::refuse_all();
-    claude_pty::close(KEY);
+    close_engine();
     let old = session_id();
     let _ = std::fs::remove_file(crate::ia::session_file_in(&root(), &old));
     let _ = std::fs::remove_file(log_path());
     let _ = std::fs::remove_dir_all(crate::snappy_eyes::attachments_dir());
     let mut st = state();
     st["session_id"] = json!(uuid::Uuid::new_v4().to_string());
+    if let Some(o) = st.as_object_mut() {
+        o.remove("opencode_session");
+        o.remove("opencode_usage");
+    }
     save_state(&st);
     if let Some(app) = app() {
         let _ = app.emit("snappy-reset", ());
@@ -513,6 +621,9 @@ pub fn reset() -> Result<()> {
 
 pub fn stop() -> Result<()> {
     crate::snappy_tools::refuse_all();
+    if crate::opencode::is_open(KEY) {
+        return crate::opencode::cancel(KEY);
+    }
     if claude_pty::is_open(KEY) {
         claude_pty::interrupt(KEY)?;
     }

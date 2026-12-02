@@ -51,9 +51,38 @@ meet the workspace isolation or distribution requirements.
    Keep credentials outside agent workspaces, command environments and
    logs. Handle Ollama reachability and model capability explicitly.
    Translate new labels and errors into all nine languages.
-5. **Leave Snappy on its current runtime in this iteration.** Its printer
-   and application actions have their own approval and tool flow. Moving
-   it requires a separate compatibility and authorization review.
+5. **Run Snappy with the provider chosen.** Snappy follows the default
+   model of Settings → AI: Claude's through `claude_pty.rs`, any other
+   provider's through OpenCode (`snappy.rs`). Its approvals stay the app's:
+   the app's MCP server is given to the ACP session (`mcpServers`, over
+   stdin), and OpenCode's own tools are denied by configuration
+   (`opencode::snappy_config`: deny `*`, allow `snap-studio_*` and Code
+   Mode's `execute`, whose inner calls are checked again by name).
+
+## OpenCode 2.4.3 protocol
+
+The app pins OpenCode 2.4.3 (`opencode_install.rs`). Its ACP agent differs
+from OpenCode 1 on points the app depends on; each one broke the
+conversations when the app still spoke OpenCode 1:
+
+- **Model selection**: `session/set_model` no longer exists (the agent answers
+  "Method not found"). The model is the session's `model` config option:
+  `session/set_config_option` with `configId: "model"` and
+  `value: "provider/model"`.
+- **Provider errors are retried by OpenCode itself**, with no answer to
+  `session/prompt` meanwhile. Each retry arrives as a `session_info_update`
+  carrying `_meta["opencode/retry"]` (`attempt`, `nextRetryAt`, `error`).
+  Ignoring it left the chat's dots running with nothing said.
+- **Tool calls carry their tool's `name`** (`shell`, `read`, `patch`…); the
+  `title` describes the call (the command for a shell). File tools name
+  their file `path`, no longer `filePath`. MCP tools are
+  `<server>_<tool>`, and so is their permission action.
+- **Credentials live in OpenCode's database.** `auth.json` is only imported
+  once, at the upgrade: a key written there afterwards is ignored. An API
+  key goes through `opencode auth import` (stdin) then `opencode auth
+  switch`. `opencode auth login` takes the provider as an argument; it no
+  longer has `--provider`.
+- **`usage_update`'s cost is `{ amount, currency }`.**
 
 ## Sandbox options
 

@@ -46,6 +46,12 @@ pub fn program() -> Option<PathBuf> {
     })
 }
 
+/// `provider/model`, split; none for a Claude model.
+pub fn split_model(m: &str) -> Option<(&str, &str)> {
+    let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c));
+    m.split_once('/').filter(|(p, rest)| ok(p) && !rest.is_empty() && rest.split('/').all(ok))
+}
+
 /// One OpenCode to start.
 pub struct Spec {
     /// Registry key: the conversation id.
@@ -57,17 +63,25 @@ pub struct Spec {
     pub session_id: Option<String>,
     /// `provider/model`, as OpenCode names it.
     pub model: String,
+    /// OpenCode's configuration (`OPENCODE_CONFIG_CONTENT`): `config` for
+    /// Create, `snappy_config` for Snappy.
+    pub config: Value,
+    /// MCP servers given to the ACP session (`session/new`, `session/load`),
+    /// as ACP describes them: over stdin, never on the command line.
+    pub mcp_servers: Vec<Value>,
+    /// More environment for OpenCode.
+    pub envs: Vec<(String, String)>,
 }
 
 /// OpenCode's configuration for a conversation, passed inline
-/// (`OPENCODE_CONFIG_CONTENT`, above the user's own files): the model, and
-/// the same rules as Claude on this computer — files of the workspace are
-/// written without asking, commands and the web ask in the chat, and
-/// anything outside the workspace asks too.
-pub fn config(model: &str) -> Value {
+/// (`OPENCODE_CONFIG_CONTENT`, above the user's own files): the same rules
+/// as Claude on this computer — files of the workspace are written without
+/// asking, commands and the web ask in the chat, and anything outside the
+/// workspace asks too. The model is chosen over ACP once the session is
+/// there (`session/set_config_option`).
+pub fn config() -> Value {
     json!({
         "$schema": "https://opencode.ai/config.json",
-        "model": model,
         "autoupdate": false,
         "share": "disabled",
         "permission": {
@@ -79,21 +93,51 @@ pub fn config(model: &str) -> Value {
     })
 }
 
+/// Snappy's configuration: none of OpenCode's own tools, only the app's MCP
+/// server (`snappy_mcp.rs`), whose tools ask nothing — the approvals are
+/// the server's, as with Claude. OpenCode 2 names an MCP tool
+/// `<server>_<tool>` and checks it under that name; the last matching rule
+/// wins. `execute` is Code Mode, which may carry the MCP tools: each tool a
+/// program calls is checked again under its own name, so OpenCode's own
+/// stay refused.
+pub fn snappy_config() -> Value {
+    json!({
+        "$schema": "https://opencode.ai/config.json",
+        "autoupdate": false,
+        "share": "disabled",
+        "permissions": [
+            { "action": "*", "resource": "*", "effect": "deny" },
+            { "action": format!("{}_*", crate::snappy_mcp::SERVER), "resource": "*", "effect": "allow" },
+            { "action": "execute", "resource": "*", "effect": "allow" },
+        ],
+    })
+}
+
 /// The models OpenCode can use (`provider/model`): its free ones and those
 /// of the providers signed in.
 pub fn models() -> Result<Vec<String>> {
+    Ok(parse_models(&run(&["models"], None)?))
+}
+
+/// Runs an `opencode` command to its end, `input` on its stdin: its output,
+/// or its error output as the error.
+fn run(args: &[&str], input: Option<&str>) -> Result<String> {
     let program = program().ok_or_else(|| anyhow!(crate::t!("err.no_opencode")))?;
     let mut cmd = Command::new(program);
-    cmd.arg("models").stdin(Stdio::null());
+    cmd.args(args).stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     if let Some(path) = crate::pty::child_path() {
         cmd.env("PATH", path);
     }
     crate::util::no_window(&mut cmd);
-    let out = cmd.output()?;
+    let mut child = cmd.spawn()?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin.write_all(text.as_bytes())?;
+    }
+    let out = child.wait_with_output()?;
     if !out.status.success() {
         return Err(anyhow!(String::from_utf8_lossy(&out.stderr).trim().to_string()));
     }
-    Ok(parse_models(&String::from_utf8_lossy(&out.stdout)))
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// `opencode models`' lines: one `provider/model` each.
@@ -105,18 +149,12 @@ pub fn parse_models(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Where OpenCode keeps its sign-ins: `$XDG_DATA_HOME/opencode/auth.json`,
-/// else `~/.local/share/opencode/auth.json`, on every system.
-fn auth_file() -> Option<PathBuf> {
-    let data = std::env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| dirs::home_dir().map(|h| h.join(".local").join("share")))?;
-    Some(data.join("opencode").join("auth.json"))
-}
-
-/// A provider's API key, kept where OpenCode keeps its own sign-ins: the
-/// last resort when the provider has no sign-in page.
+/// A provider's API key, given to OpenCode: the last resort when the
+/// provider has no sign-in page. OpenCode 2 keeps its credentials in its own
+/// database (`auth.json` is read once, when it upgrades), and its `auth
+/// login` asks for a key only in a terminal: the key goes in through `auth
+/// import` (on stdin, never on the command line), then becomes the
+/// provider's active one (`auth switch`).
 pub fn set_key(provider: &str, key: &str) -> Result<()> {
     let key = key.trim();
     if provider.is_empty() || !provider.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
@@ -125,31 +163,22 @@ pub fn set_key(provider: &str, key: &str) -> Result<()> {
     if key.is_empty() || key.chars().any(char::is_whitespace) {
         return Err(anyhow!("empty or malformed API key"));
     }
-    let path = auth_file().ok_or_else(|| anyhow!("no home folder"))?;
-    write_key(&path, provider, key)
+    let id = format!("cred_snapstudio_{}", uuid::Uuid::new_v4().simple());
+    run(&["auth", "import"], Some(&key_import(&id, provider, key).to_string()))?;
+    run(&["auth", "switch", provider, &id], None)?;
+    Ok(())
 }
 
-fn write_key(path: &std::path::Path, provider: &str, key: &str) -> Result<()> {
-    let mut all: serde_json::Map<String, Value> = match std::fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| anyhow!("{}: {e}", path.display()))?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Default::default(),
-        Err(e) => return Err(e.into()),
-    };
-    all.insert(provider.to_string(), json!({ "type": "api", "key": key }));
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    {
-        let mut opts = std::fs::OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
-        let mut f = opts.open(&tmp)?;
-        f.write_all(serde_json::to_string_pretty(&Value::Object(all))?.as_bytes())?;
-    }
-    std::fs::rename(&tmp, path)?;
-    Ok(())
+/// One key credential in `opencode auth export`'s format, which `auth
+/// import` reads.
+fn key_import(id: &str, provider: &str, key: &str) -> Value {
+    json!([{
+        "id": id,
+        "integrationID": provider,
+        "label": "Snap Studio",
+        "active": true,
+        "value": { "type": "key", "key": key },
+    }])
 }
 
 // ------------------------------------------------------------ translation
@@ -157,7 +186,7 @@ fn write_key(path: &std::path::Path, provider: &str, key: &str) -> Result<()> {
 /// The view's name for an OpenCode tool, as Claude's tools are named.
 pub fn tool_name(title: &str, kind: &str) -> String {
     match title.to_ascii_lowercase().as_str() {
-        "bash" => "Bash".into(),
+        "bash" | "shell" => "Bash".into(),
         "write" => "Write".into(),
         "edit" | "patch" | "apply_patch" | "multiedit" => "Edit".into(),
         "read" => "Read".into(),
@@ -167,7 +196,11 @@ pub fn tool_name(title: &str, kind: &str) -> String {
         "webfetch" => "WebFetch".into(),
         "websearch" => "WebSearch".into(),
         "todowrite" | "todoread" => "TodoWrite".into(),
-        "task" => "Task".into(),
+        "task" | "subagent" => "Task".into(),
+        // The app's MCP tools, as Claude names them (`mcp__server__tool`).
+        t if t.starts_with(&format!("{}_", crate::snappy_mcp::SERVER)) => {
+            format!("mcp__{}__{}", crate::snappy_mcp::SERVER, &title[crate::snappy_mcp::SERVER.len() + 1..])
+        }
         _ => match kind {
             "execute" => "Bash".into(),
             "edit" => "Edit".into(),
@@ -180,14 +213,21 @@ pub fn tool_name(title: &str, kind: &str) -> String {
     }
 }
 
-/// A tool's input with the keys the view summarizes (`file_path`).
-pub fn tool_input(raw: &Value) -> Value {
+/// A tool's input with the keys the view summarizes (`file_path`). The
+/// view's `name` (`tool_name`) says whether a `path` is a file's: OpenCode 2
+/// names it `path`, OpenCode 1 `filePath`.
+pub fn tool_input(raw: &Value, name: &str) -> Value {
     let mut input = match raw {
         Value::Object(o) => o.clone(),
         _ => return json!({}),
     };
     if let Some(p) = input.remove("filePath") {
         input.insert("file_path".into(), p);
+    }
+    if matches!(name, "Read" | "Write" | "Edit") && !input.contains_key("file_path") {
+        if let Some(p) = input.remove("path") {
+            input.insert("file_path".into(), p);
+        }
     }
     input.remove("cwd");
     Value::Object(input)
@@ -247,9 +287,11 @@ impl Translator {
         let Some((title, kind, raw)) = self.calls.get(id).cloned() else { return Vec::new() };
         self.shown.insert(id.to_string());
         let mut out = self.flush();
+        let name = tool_name(&title, &kind);
+        let input = tool_input(&raw, &name);
         out.push(json!({
             "type": "assistant",
-            "message": { "id": format!("tool-{id}"), "content": [{ "type": "tool_use", "id": id, "name": tool_name(&title, &kind), "input": tool_input(&raw) }] },
+            "message": { "id": format!("tool-{id}"), "content": [{ "type": "tool_use", "id": id, "name": name, "input": input }] },
         }));
         out
     }
@@ -277,9 +319,12 @@ impl Translator {
             Some("tool_call") | Some("tool_call_update") => {
                 let Some(id) = u["toolCallId"].as_str() else { return Vec::new() };
                 let entry = self.calls.entry(id.to_string()).or_insert_with(|| (String::new(), String::new(), json!({})));
-                // The first title is the tool's name ("bash"); later ones
-                // describe the call ("ls"), and are not kept.
-                if entry.0.is_empty() {
+                // OpenCode 2 names the tool (`name`, "shell") and titles the
+                // call ("ls"). OpenCode 1 had no name: its first title was
+                // the tool's, later ones described the call.
+                if let Some(n) = u["name"].as_str().filter(|n| !n.is_empty()) {
+                    entry.0 = n.to_string();
+                } else if entry.0.is_empty() {
                     if let Some(t) = u["title"].as_str() {
                         entry.0 = t.to_string();
                     }
@@ -306,9 +351,24 @@ impl Translator {
                 out
             }
             Some("usage_update") => {
-                self.usage = json!({ "used": u["used"], "size": u["size"], "cost": u["cost"] });
+                // OpenCode 2's cost is `{ amount, currency }`.
+                let cost = if u["cost"].is_object() { u["cost"]["amount"].clone() } else { u["cost"].clone() };
+                self.usage = json!({ "used": u["used"], "size": u["size"], "cost": cost });
                 Vec::new()
             }
+            // The provider failed and OpenCode tries again by itself, until
+            // it gives up or the turn is stopped: said in the chat, else the
+            // turn would seem to wait for nothing.
+            Some("session_info_update") => match u["_meta"]["opencode/retry"].as_object() {
+                Some(retry) => vec![json!({
+                    "type": "system",
+                    "subtype": "opencode_retry",
+                    "attempt": retry.get("attempt").cloned().unwrap_or(Value::Null),
+                    "next_retry_at": retry.get("nextRetryAt").cloned().unwrap_or(Value::Null),
+                    "error": retry_message(retry.get("error").unwrap_or(&Value::Null)),
+                })],
+                None => Vec::new(),
+            },
             _ => Vec::new(),
         }
     }
@@ -317,16 +377,19 @@ impl Translator {
 /// An OpenCode permission request as the view's permission card.
 pub fn request_event(request_id: &str, params: &Value) -> Value {
     let call = &params["toolCall"];
-    let title = call["title"].as_str().unwrap_or_default();
     let kind = call["kind"].as_str().unwrap_or_default();
+    // OpenCode 2 names the tool (`name`); its title describes the call.
+    let named = call["name"].as_str().filter(|n| !n.is_empty());
+    let title = named.or_else(|| call["title"].as_str()).unwrap_or_default();
+    let name = tool_name(if named.is_none() && kind == "execute" { "bash" } else { title }, kind);
     let can_always = params["options"].as_array().into_iter().flatten().any(|o| o["kind"] == "allow_always");
     json!({
         "type": "control_request",
         "request_id": request_id,
         "request": {
             "subtype": "can_use_tool",
-            "tool_name": tool_name(if kind == "execute" { "bash" } else { title }, kind),
-            "input": tool_input(&call["rawInput"]),
+            "input": tool_input(&call["rawInput"], &name),
+            "tool_name": name,
             "interactive": false,
             "can_always": can_always,
         },
@@ -343,6 +406,12 @@ pub fn chosen_option(params: &Value, allow: bool, always: bool) -> Option<String
     };
     let options = params["options"].as_array()?;
     wanted.iter().find_map(|k| options.iter().find(|o| o["kind"] == *k).and_then(|o| o["optionId"].as_str()).map(String::from))
+}
+
+/// What a retried error says (`{ type, message, … }`), in a line.
+fn retry_message(error: &Value) -> String {
+    let text = error["message"].as_str().or_else(|| error.as_str()).or_else(|| error["type"].as_str()).unwrap_or_default();
+    text.lines().next().unwrap_or_default().trim().to_string()
 }
 
 /// Whether an error from OpenCode is about signing in to its provider.
@@ -452,7 +521,8 @@ pub fn start(spec: Spec, prompt: String, listener: Listener, on_session: Box<dyn
     let mut cmd = Command::new(&spec.program);
     cmd.arg("acp")
         .current_dir(&spec.cwd)
-        .env("OPENCODE_CONFIG_CONTENT", config(&spec.model).to_string())
+        .env("OPENCODE_CONFIG_CONTENT", spec.config.to_string())
+        .envs(spec.envs.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -578,7 +648,7 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         *sess.turns.lock().unwrap() = Turns::default();
         let auth = is_auth_error(&message);
         if auth {
-            listener(json!({ "type": "auth_failed" }));
+            listener(json!({ "type": "auth_failed", "opencode": true }));
         }
         listener(json!({ "type": "result", "subtype": "error", "is_error": true, "result": message }));
     };
@@ -596,10 +666,11 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         return close_session(&sess);
     }
     let cwd = spec.cwd.to_string_lossy().to_string();
+    let mcp = json!(spec.mcp_servers);
     let mut sid = None;
     if let Some(stored) = spec.session_id.as_deref() {
         sess.replaying.store(true, Ordering::SeqCst);
-        let loaded = sess.call("session/load", json!({ "sessionId": stored, "cwd": cwd, "mcpServers": [] }), SETUP_TIMEOUT);
+        let loaded = sess.call("session/load", json!({ "sessionId": stored, "cwd": cwd, "mcpServers": mcp }), SETUP_TIMEOUT);
         sess.replaying.store(false, Ordering::SeqCst);
         match loaded {
             Ok(_) => sid = Some(stored.to_string()),
@@ -608,7 +679,7 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
     }
     let new_session = sid.is_none();
     if new_session {
-        match sess.call("session/new", json!({ "cwd": cwd, "mcpServers": [] }), SETUP_TIMEOUT) {
+        match sess.call("session/new", json!({ "cwd": cwd, "mcpServers": mcp }), SETUP_TIMEOUT) {
             Ok(r) => match r["sessionId"].as_str() {
                 Some(s) => {
                     sid = Some(s.to_string());
@@ -625,7 +696,8 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         }
     }
     let sid = sid.unwrap_or_default();
-    let set = sess.call("session/set_model", json!({ "sessionId": sid, "modelId": spec.model }), SETUP_TIMEOUT);
+    // OpenCode 2 chooses the model as one of the session's options.
+    let set = sess.call("session/set_config_option", json!({ "sessionId": sid, "configId": "model", "value": spec.model }), SETUP_TIMEOUT);
     if let Err(e) = set {
         fail(format!("OpenCode could not select model {}: {e}", spec.model));
         return close_session(&sess);
@@ -673,7 +745,7 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
             Err(e) => {
                 let message = e.to_string();
                 if is_auth_error(&message) {
-                    listener(json!({ "type": "auth_failed" }));
+                    listener(json!({ "type": "auth_failed", "opencode": true }));
                 }
                 listener(json!({ "type": "result", "subtype": "error", "is_error": true, "duration_ms": ms, "result": message }));
             }
@@ -778,24 +850,14 @@ pub fn close_all() {
 mod tests {
 
     #[test]
-    fn a_key_joins_the_other_sign_ins() {
-        let dir = std::env::temp_dir().join(format!("oc-auth-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("opencode").join("auth.json");
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, r#"{"openai":{"type":"oauth","refresh":"r"}}"#).unwrap();
-        write_key(&path, "google", "k-123").unwrap();
-        let all: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(all["openai"]["type"], "oauth");
-        assert_eq!(all["google"], json!({ "type": "api", "key": "k-123" }));
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-        }
+    fn a_key_is_imported_as_opencode_exports_it() {
+        let entry = key_import("cred_x", "google", "k-123");
+        assert_eq!(
+            entry,
+            json!([{ "id": "cred_x", "integrationID": "google", "label": "Snap Studio", "active": true, "value": { "type": "key", "key": "k-123" } }])
+        );
         assert!(set_key("bad provider", "k").is_err());
         assert!(set_key("google", "  ").is_err());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     use super::*;
@@ -913,12 +975,65 @@ mod tests {
 
     #[test]
     fn the_config_asks_before_commands_and_the_web() {
-        let c = config("opencode/big-pickle");
-        assert_eq!(c["model"], "opencode/big-pickle");
+        let c = config();
+        assert!(c.get("model").is_none(), "chosen over ACP");
         assert_eq!(c["permission"]["edit"], "allow");
         assert_eq!(c["permission"]["bash"], "ask");
         assert_eq!(c["permission"]["webfetch"], "ask");
         assert_eq!(c["permission"]["external_directory"], "ask");
+    }
+
+    #[test]
+    fn snappy_gets_the_app_tools_only() {
+        let c = snappy_config();
+        let rules = c["permissions"].as_array().unwrap();
+        assert_eq!(rules[0], json!({ "action": "*", "resource": "*", "effect": "deny" }), "OpenCode's own tools refused");
+        assert!(rules.iter().any(|r| r["action"] == "snap-studio_*" && r["effect"] == "allow"));
+    }
+
+    /// The order OpenCode 2.4 sends a file read in: the tool named, a title
+    /// for the call, the file as `path`.
+    #[test]
+    fn opencode_2_names_its_tools() {
+        let mut t = Translator::default();
+        t.update(&json!({ "sessionUpdate": "tool_call", "toolCallId": "r1", "name": "read", "title": "a.txt", "kind": "read", "status": "pending", "locations": [], "rawInput": { "path": "/w/a.txt" } }));
+        let running = t.update(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": "r1", "status": "in_progress", "kind": "read", "title": "a.txt", "locations": [], "rawInput": { "path": "/w/a.txt" } }));
+        let tool = &running[0]["message"]["content"][0];
+        assert_eq!(tool["name"], "Read");
+        assert_eq!(tool["input"], json!({ "file_path": "/w/a.txt" }));
+        t.update(&json!({ "sessionUpdate": "tool_call", "toolCallId": "s1", "name": "shell", "title": "ls -la", "kind": "execute", "status": "pending", "locations": [], "rawInput": { "command": "ls -la", "cwd": "/w" } }));
+        let shell = t.update(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": "s1", "status": "in_progress", "kind": "execute", "title": "ls -la", "locations": [] }));
+        assert_eq!(shell[0]["message"]["content"][0]["name"], "Bash", "named by `name`, not by the command");
+        t.update(&json!({ "sessionUpdate": "tool_call", "toolCallId": "m1", "name": "snap-studio_memory_read", "title": "snap-studio_memory_read", "kind": "other", "status": "pending", "locations": [], "rawInput": {} }));
+        let mcp = t.update(
+            &json!({ "sessionUpdate": "tool_call_update", "toolCallId": "m1", "status": "completed", "locations": [], "content": [] }),
+        );
+        assert_eq!(mcp[0]["message"]["content"][0]["name"], "mcp__snap-studio__memory_read", "as Claude names the app's tools");
+        let ask = request_event(
+            "acp-1",
+            &json!({ "toolCall": { "toolCallId": "s2", "name": "shell", "title": "rm -rf build", "kind": "execute", "rawInput": { "command": "rm -rf build" } }, "options": [] }),
+        );
+        assert_eq!(ask["request"]["tool_name"], "Bash");
+    }
+
+    #[test]
+    fn a_retry_is_said_and_usage_keeps_the_amount() {
+        let mut t = Translator::default();
+        let retry = t.update(&json!({
+            "sessionUpdate": "session_info_update",
+            "_meta": { "opencode/retry": { "attempt": 2, "nextRetryAt": "2026-12-02T15:00:00.000Z", "error": { "type": "provider.rate-limit", "message": "Rate limit exceeded\nmore" } } },
+        }));
+        assert_eq!(retry[0]["type"], "system");
+        assert_eq!(retry[0]["subtype"], "opencode_retry");
+        assert_eq!(retry[0]["attempt"], 2);
+        assert_eq!(retry[0]["error"], "Rate limit exceeded");
+        assert!(
+            t.update(&json!({ "sessionUpdate": "session_info_update", "_meta": { "opencode/retry": null } })).is_empty(),
+            "a retry cleared"
+        );
+        assert!(t.update(&json!({ "sessionUpdate": "session_info_update", "title": "x" })).is_empty());
+        t.update(&json!({ "sessionUpdate": "usage_update", "used": 1200, "size": 200000, "cost": { "amount": 0.01, "currency": "USD" } }));
+        assert_eq!(t.usage, json!({ "used": 1200, "size": 200000, "cost": 0.01 }));
     }
 
     #[test]
@@ -956,8 +1071,8 @@ for line in sys.stdin:
             out({"jsonrpc": "2.0", "id": i, "error": {"code": -32002, "message": "Resource not found"}})
     elif meth == "session/new":
         out({"jsonrpc": "2.0", "id": i, "result": {"sessionId": "ses_new"}})
-    elif meth == "session/set_model":
-        requested = m["params"]["modelId"]
+    elif meth == "session/set_config_option" and m["params"]["configId"] == "model":
+        requested = m["params"]["value"]
         if requested == "openai/unavailable":
             out({"jsonrpc": "2.0", "id": i, "error": {"code": -32602, "message": "Model unavailable"}})
         else:
@@ -1024,6 +1139,9 @@ for line in sys.stdin:
             cwd: dir.clone(),
             session_id: sid.map(String::from),
             model: model.into(),
+            config: config(),
+            mcp_servers: Vec::new(),
+            envs: Vec::new(),
         };
 
         // A stored session that no longer exists: a new one, kept.
@@ -1099,7 +1217,16 @@ for line in sys.stdin:
         let got = Arc::new(Mutex::new(Vec::<Value>::new()));
         let sink = got.clone();
         let listener: Listener = Arc::new(move |e| sink.lock().unwrap().push(e));
-        let spec = Spec { key: "oc-real".into(), program, cwd: dir.clone(), session_id: None, model: "opencode/big-pickle".into() };
+        let spec = Spec {
+            key: "oc-real".into(),
+            program,
+            cwd: dir.clone(),
+            session_id: None,
+            model: "opencode/big-pickle".into(),
+            config: config(),
+            mcp_servers: Vec::new(),
+            envs: Vec::new(),
+        };
         start(spec, "Reply with the single word: pong".into(), listener, Box::new(|_| {})).unwrap();
         let wait = |n: usize| {
             let t = Instant::now();

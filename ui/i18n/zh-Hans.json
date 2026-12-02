@@ -1130,6 +1130,7 @@
   "chat.stopped": "已停止。",
   "chat.exited": "Claude 已停止。发送消息即可重新启动。",
   "chat.opencode_exited": "OpenCode 已停止。发送消息会重新启动它。",
+  "chat.opencode_retry": "AI 提供商没有响应（{error}）。OpenCode 正在重试（第 {n} 次）… 停止即可放弃。",
   "chat.refused": "模型拒绝回答此请求。",
   "chat.retry": "无法连接 Claude，正在重试（{n}/{max}）…",
   "chat.version": "已载入版本 {n}",
