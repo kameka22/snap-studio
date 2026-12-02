@@ -1185,10 +1185,18 @@
         <span class="ais-tag hidden" id="set-ai-state"></span>
         <button type="button" id="set-ai-change" class="btn small" aria-expanded="false" data-i18n="ai.prov.change">Change Provider</button>
       </div>
+      <!-- Unfolds under "Change Provider"; the account row folds away meanwhile. -->
+      <div id="set-ai-panel" inert>
+        <div class="set-ai-panel-in">
+          <div id="set-ai-panel-box"></div>
+          <div class="grow-row ai-prov-apply"><button type="button" id="set-ai-apply" class="btn primary small" data-i18n="ai.prov.apply">Apply</button></div>
+        </div>
+      </div>
       <div class="grow-row" id="set-ai-conn-row">
         <span class="k"><span id="set-ai-conn-k"></span>
           <span class="sub" id="set-ai-conn-sub"></span>
         </span>
+        <span class="ais-tag ok hidden" id="set-ai-conn-state"></span>
         <button type="button" id="set-ai-conn" class="btn small"></button>
       </div>
       <details class="set-ai-comp" id="set-ai-comp">
@@ -1203,10 +1211,6 @@
           <div class="set-ai-foot"><button id="set-ai-recheck" class="btn small" data-i18n="ais.recheck">Check Again</button></div>
         </div>
       </details>
-    </div>
-    <div id="set-ai-panel" class="hidden">
-      <div id="set-ai-panel-box"></div>
-      <div class="set-ai-foot"><button type="button" id="set-ai-apply" class="btn primary small" data-i18n="ai.prov.apply">Apply</button></div>
     </div>
     <!-- The model of every new conversation, from the provider's own. -->
     <div id="set-ai-model-sec">

@@ -107,6 +107,11 @@ function settingsShown() {
 
 /* The provider panel, opened by "Change Provider"; applied by "Apply". */
 let setAiPanel = null;
+const setAiPanelOpen = () => $("set-ai-panel").classList.contains("open");
+/* "Apply" sits in the panel's own frame, under the list: each render
+   rebuilds the frame, so the row is kept here and put back in it. */
+const setAiApply = $("set-ai-apply");
+const setAiApplyRow = setAiApply.parentElement;
 
 function setAiRender() {
   const off = aiChoice() === "off";
@@ -114,7 +119,7 @@ function setAiRender() {
   $("set-ai-provider").innerHTML = `${off ? "" : aiLogo(provider)}<span>${esc(aiProviderLabel())}</span>`;
   const ready = setAiReady();
   $("set-ai-state").className = `ais-tag ${ready ? "ok" : "bad"}${off || ready === null ? " hidden" : ""}`;
-  $("set-ai-state").textContent = tr(ready ? "ais.tag.ready" : "ais.tag.blocked");
+  $("set-ai-state").innerHTML = (ready ? AI_CHECK_SVG : "") + esc(tr(ready ? "ais.tag.ready" : "ais.tag.blocked"));
   setAiConnRender(off ? "off" : provider);
   setAiCompRender(ready, off);
   setAiModelRender(off);
@@ -122,7 +127,7 @@ function setAiRender() {
   const claude = !aiUsesOpenCode() || off;
   $("set-ai-claude").classList.toggle("hidden", !claude);
   $("set-ai-claude-title").classList.toggle("hidden", !claude);
-  if (setAiPanel && !$("set-ai-panel").classList.contains("hidden")) setAiPanel.render();
+  if (setAiPanel && setAiPanelOpen()) setAiPanel.render();
   $("set-ai-mode").value = aiChoice();
   // Which sandbox: with a Sandbox side, and where the built-in one exists.
   const side = aiWanted().some((m) => m !== "local");
@@ -154,6 +159,7 @@ function setAiConnRender(provider) {
   row.classList.toggle("hidden", provider === "off" || provider === "opencode");
   if (provider === "off" || provider === "opencode") return;
   if (provider === "anthropic") {
+    aiConnTag($("set-ai-conn-state"), null);
     $("set-ai-conn-k").textContent = tr("auth.title");
     $("set-ai-conn-sub").textContent = tr("settings.auth.sub");
     btn.textContent = tr("settings.auth.manage");
@@ -163,6 +169,7 @@ function setAiConnRender(provider) {
   }
   const conn = aiOcConn(provider);
   $("set-ai-conn-k").textContent = conn.title;
+  aiConnTag($("set-ai-conn-state"), AIS.oc?.path ? conn : null);
   if (!AIS.oc?.path) {
     $("set-ai-conn-sub").textContent = AIS.ocProgress ? aisInstallText() : tr("ai.prov.connect.needs_opencode");
     btn.textContent = tr("ais.opencode.install");
@@ -218,16 +225,21 @@ $("set-ai-model").addEventListener("change", (e) => {
 });
 
 function setAiPanelShow(on) {
-  $("set-ai-panel").classList.toggle("hidden", !on);
+  $("set-ai-panel").classList.toggle("open", on);
+  $("set-ai-panel").inert = !on;
+  $("set-ai-prov").classList.toggle("choosing", on);
   $("set-ai-change").setAttribute("aria-expanded", String(on));
   if (!on) return;
-  const updateApply = (v) => ($("set-ai-apply").disabled = !v);
+  // "Apply" only shows for a choice other than the current one.
+  const current = aiChoice() === "off" ? "off" : aiProvider();
+  const updateApply = (v) => setAiApplyRow.classList.toggle("hidden", !v || v === current);
   setAiPanel = aiProviderPanel($("set-ai-panel-box"), { onChange: updateApply, onInput: updateApply });
-  $("set-ai-apply").disabled = !setAiPanel.value();
-  $("set-ai-panel-box").querySelector(".seg-btn.on")?.focus();
+  $("set-ai-panel-box").querySelector(".ai-prov").append(setAiApplyRow);
+  updateApply(setAiPanel.value());
+  $("set-ai-panel-box").querySelector(".seg-btn.on")?.focus({ preventScroll: true });
 }
-$("set-ai-change").addEventListener("click", () => setAiPanelShow($("set-ai-panel").classList.contains("hidden")));
-$("set-ai-apply").addEventListener("click", () => {
+$("set-ai-change").addEventListener("click", () => setAiPanelShow(!setAiPanelOpen()));
+setAiApply.addEventListener("click", () => {
   const v = setAiPanel?.value();
   if (!v) return;
   setAiPanelShow(false);
@@ -250,7 +262,7 @@ window.addEventListener("aichange", () => {
 window.addEventListener("langchange", () => {
   if (setCurrent) tbSet("settings", tr("nav.settings"), setTitleOf(document.querySelector(`#set-stage .set-pane[data-cat="${setCurrent}"]`)));
   // The panel's words are written by code: built again, keeping the choice.
-  if (setAiPanel && !$("set-ai-panel").classList.contains("hidden")) {
+  if (setAiPanel && setAiPanelOpen()) {
     const v = setAiPanel.value();
     setAiPanelShow(true);
     if (v) setAiPanel.set(v);

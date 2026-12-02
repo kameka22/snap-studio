@@ -569,14 +569,24 @@ const AI_OLLAMA_URL = "https://ollama.com/download";
    while it runs on this computer. */
 function aiOcConn(p) {
   const ok = aiProviderSignedIn(p, AIS.ocModels || []);
-  if (p === "ollama") return { ok, title: tr("ai.prov.ollama.k"), sub: tr(ok ? "ai.prov.ollama.ok" : "ai.prov.ollama.none"), button: tr("ais.recheck") };
+  if (p === "ollama") return { ok, title: tr("ai.prov.ollama.k"), sub: tr(ok ? "ai.prov.ollama.ok" : "ai.prov.ollama.none"), tag: tr("ais.tag.ready"), button: tr("ais.recheck") };
   return {
     ok,
     title: tr("settings.ai.account", { provider: aiProviderName(p) }),
-    sub: ok ? tr("ais.provider.ok", { provider: aiProviderName(p) }) : tr("ai.prov.connect.sub"),
+    sub: ok ? "" : tr("ai.prov.connect.sub"),
+    tag: tr("auth.signed_in"),
     button: tr(ok ? "ai.prov.connect_again" : "ai.prov.connect_go"),
   };
 }
+/* A state that works: the check of the green tags. */
+const AI_CHECK_SVG = `<svg class="ais-tag-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* A connection's green tag, beside its button: shown while it works. */
+function aiConnTag(el, state) {
+  el.classList.toggle("hidden", !state?.ok);
+  if (state?.ok) el.innerHTML = AI_CHECK_SVG + esc(state.tag);
+}
+
 /* Whether a provider signs in: the free models and Ollama do not. */
 const aiHasSignIn = (p) => p !== "opencode" && p !== "ollama";
 
@@ -584,7 +594,7 @@ const aiHasSignIn = (p) => p !== "opencode" && p !== "ollama";
 const aiOcConnect = (p) => (p === "ollama" ? aiCheck(true) : authOpenOpenCode(p));
 
 /* Providers with a card of their own; the others go under "Other provider". */
-const AI_LISTED_PROVIDERS = ["opencode", "openai", "google", "anthropic", "ollama", "off"];
+const AI_LISTED_PROVIDERS = ["opencode", "anthropic", "openai", "google", "ollama", "off"];
 
 /* Providers offered by name under "Other provider"; any OpenCode id goes. */
 const AI_OTHER_PROVIDERS = ["openrouter", "mistral", "groq", "deepseek", "xai", "github-copilot"];
@@ -598,9 +608,9 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
     <div class="grow-row stack"><span class="k"><span>${esc(tr("ai.prov.label"))}</span></span>
       <select data-r="provider">
         <option value="opencode">${esc(tr("ai.prov.free"))}</option>
+        <option value="anthropic">${esc(tr("ai.prov.anthropic"))}</option>
         <option value="openai">OpenAI</option>
         <option value="google">Google</option>
-        <option value="anthropic">${esc(tr("ai.prov.anthropic"))}</option>
         <option value="ollama">Ollama</option>
         <option value="other">${esc(tr("ai.prov.other"))}</option>
         <option value="off">${esc(tr("ai.prov.off"))}</option>
@@ -609,6 +619,7 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
       <input class="field" data-r="other" list="ai-prov-list-${box.id}" autocomplete="off" spellcheck="false" placeholder="openrouter" />
       <datalist id="ai-prov-list-${box.id}">${AI_OTHER_PROVIDERS.map((p) => `<option value="${p}">${esc(aiProviderName(p))}</option>`).join("")}</datalist></label>
     <div class="grow-row" data-r="connect-row"><span class="k"><span data-r="connect-k">${esc(tr("ai.prov.connect"))}</span><span class="sub" data-r="connect-sub"></span></span>
+      <span class="ais-tag ok hidden" data-r="connect-tag"></span>
       <button type="button" class="btn small" data-r="connect"></button></div>
     <details class="grow-row stack" data-r="key-row"><summary>${esc(tr("ai.prov.key_other"))}</summary>
       <div class="auth-paste-row"><input class="field" type="password" data-r="key" autocomplete="off" spellcheck="false" placeholder="${esc(tr("ai.prov.key"))}" />
@@ -642,6 +653,7 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
     if (!conn) return;
     const btn = q("connect");
     q("connect-k").textContent = tr(v === "ollama" ? "ai.prov.ollama.k" : "ai.prov.connect");
+    aiConnTag(q("connect-tag"), null);
     if (v === "anthropic") {
       q("connect-sub").textContent = tr("ai.prov.connect.anthropic");
       btn.textContent = tr("ai.prov.connect_go");
@@ -654,6 +666,7 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
     } else {
       const state = aiOcConn(v);
       q("connect-sub").textContent = state.sub;
+      aiConnTag(q("connect-tag"), state);
       btn.textContent = state.button;
       btn.disabled = false;
     }

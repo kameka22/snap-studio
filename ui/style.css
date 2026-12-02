@@ -1592,7 +1592,40 @@ body:not(:has(#view-prepare:not(.hidden))) .toast.prep-only { display: none; }
 .set-ai-comp-more::after { content: "\00a0›"; display: inline-block; transition: transform 0.15s; }
 .set-ai-comp[open] .set-ai-comp-more::after { transform: rotate(90deg); }
 .set-ai-comp .set-ai { padding-top: 0; }
-#set-ai-prov .grow-row > .ais-tag { flex: none; }
+#set-ai-prov .grow-row > .ais-tag, .ai-prov .grow-row > .ais-tag { flex: none; }
+/* The provider panel, unfolded in the card under "Change Provider": its
+   own list loses its frame, and the account row (shown in the panel)
+   folds away while it is open. */
+#set-ai-conn-row, .set-ai-panel-in { border-top: 1px solid var(--card-border); }
+#set-ai-panel .group { border: 0; border-radius: 0; background: none; margin: 0; }
+/* It slides open: its height from 0 to its content's, the list fading in
+   and settling down a little; closing is quicker than opening. */
+#set-ai-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.18s cubic-bezier(0.4, 0, 1, 1);
+}
+#set-ai-panel.open {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.set-ai-panel-in {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.14s ease-in, transform 0.18s cubic-bezier(0.4, 0, 1, 1);
+}
+#set-ai-panel.open .set-ai-panel-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.22s ease-out 0.04s, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#set-ai-panel:not(.open) .set-ai-panel-in { border-top-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  #set-ai-panel, #set-ai-panel.open, .set-ai-panel-in, #set-ai-panel.open .set-ai-panel-in { transition: none; }
+}
+#set-ai-prov.choosing #set-ai-conn-row { display: none; }
 .settings-page { width: 100%; max-width: 640px; padding: 20px 22px 28px; }
 .set-section {
   margin: 20px 2px 8px;
@@ -4151,6 +4184,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ais-tag { padding: 1px 7px; border-radius: 999px; font-size: 10px; letter-spacing: 0; text-transform: none; }
 .ais-tag.ok { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
 .ais-tag.bad { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.ais-tag-ic { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
 .ais-row {
   display: grid;
   grid-template-columns: 18px 172px minmax(0, 1fr);
@@ -4196,6 +4230,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ai-prov details.grow-row { display: block; }
 .ai-prov details.grow-row summary { cursor: default; color: var(--text-secondary); font-size: 12px; }
 .ai-prov details .auth-paste-row { margin-top: 8px; }
+.ai-prov .ai-prov-apply { justify-content: center; }
 
 /* AI tab: why conversations cannot start */
 .ia-blocked {
