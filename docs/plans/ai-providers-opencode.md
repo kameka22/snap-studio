@@ -2,11 +2,17 @@
 
 ## Recommendation
 
-Add OpenCode via its [Agent Client Protocol (ACP)](https://opencode.ai/docs/cli/acp/)
-as the second agent in Create. Use its [provider and model support](https://opencode.ai/docs/providers)
-for OpenAI, Gemini and Ollama. Keep Claude Code as the default. Start from the
-[existing OpenCode plan](ai-agents.md), which records a previous ACP prototype;
-retest its observations against the OpenCode version we intend to support.
+Use OpenCode via its [Agent Client Protocol (ACP)](https://opencode.ai/docs/cli/acp/)
+for non-Anthropic providers in Create, with OpenCode's free offering as
+the first-run default. Keep the existing Claude CLI workflow for Anthropic
+and preserve saved settings and existing conversations on upgrade.
+
+The macOS prototype used OpenCode 2.4.3 with srt 0.0.83 and OpenCode Zen
+Big Pickle. ACP started a private service even with a background service
+running. The workspace access probes behaved as configured and Laurent
+opened the generated 3MF in Snap Studio. The prototype export was separate
+from Create's exporter. The shell and inference shared the same network
+allowlist. Retest the private-service behavior on every runtime update.
 
 Direct integrations are possible through [OpenAI Responses](https://developers.openai.com/api/docs/guides/function-calling),
 [Gemini function calling](https://aistudio.google.com/docs/function-calling) and
@@ -34,13 +40,17 @@ meet the workspace isolation or distribution requirements.
    conversation ID. Route existing sessions by their recorded agent and
    mode. If an agent or model is unavailable, keep history and exports
    accessible and explain how to restore access.
-4. **Update Settings → AI and setup checks.** Select the agent, provider,
-   model and execution mode. Connect OpenAI and Gemini via OpenCode's
-   supported sign-in flows and verify the flows on the pinned version.
-   Keep credentials in OpenCode's store, outside conversation workspaces
-   and app logs. Start Ollama with loopback discovery and show clear
-   states for service unavailable, no model installed and missing model
-   capabilities. Translate new labels and errors into all nine languages.
+4. **Simplify Welcome and Settings → AI.** Follow the approved mockups
+   and reuse the app's settings rows, lists and setup status components.
+   Offer a single start action for the free mode; keep provider and model
+   controls under advanced options. During setup, detect missing
+   dependencies and offer one in-app installation action with progress
+   and retry on macOS, Windows and Linux. Prefer provider-hosted OAuth
+   where available and show the result in the app. Offer manual keys as
+   fallback only where supported. Reuse the current Anthropic sign-in.
+   Keep credentials outside agent workspaces, command environments and
+   logs. Handle Ollama reachability and model capability explicitly.
+   Translate new labels and errors into all nine languages.
 5. **Leave Snappy on its current runtime in this iteration.** Its printer
    and application actions have their own approval and tool flow. Moving
    it requires a separate compatibility and authorization review.

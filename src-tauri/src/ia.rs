@@ -37,9 +37,22 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use tauri::Emitter;
 
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(tag = "backend", rename_all = "snake_case")]
+pub enum ConversationAgent {
+    #[default]
+    Claude,
+    OpenCode {
+        provider: String,
+        model: String,
+        #[serde(default)]
+        session_id: Option<String>,
+    },
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Conversation {
-    /// UUID v4: folder name and Claude session id.
+    /// UUID v4: folder name and legacy Claude session id.
     pub id: String,
     pub title: String,
     /// Path of the original 3MF, as it was at creation.
@@ -51,6 +64,8 @@ pub struct Conversation {
     /// "sandbox" (Claude Code's built-in sandbox), "container" (yolobox) or
     /// "local".
     pub engine: String,
+    #[serde(default)]
+    pub agent: ConversationAgent,
     pub created_at: u64,
     pub updated_at: u64,
     /// Number of the version shown.
@@ -420,7 +435,12 @@ pub fn duplicate(id: &str) -> Result<Conversation> {
         let _ = std::fs::remove_dir_all(dir(&new_id));
         return Err(e.into());
     }
+    let agent = match c.agent {
+        ConversationAgent::OpenCode { provider, model, .. } => ConversationAgent::OpenCode { provider, model, session_id: None },
+        ConversationAgent::Claude => ConversationAgent::Claude,
+    };
     let copy = Conversation {
+        agent,
         id: new_id,
         title: crate::t!("ia.copy_of", title = c.title.clone()).chars().take(120).collect(),
         prompt: String::new(),
@@ -639,6 +659,7 @@ pub fn create(source: &Path, prompt: &str, engine: &str) -> Result<Conversation>
         dest_dir: None,
         bounds: None,
         model: None,
+        agent: ConversationAgent::Claude,
     };
     save(&c)?;
     Ok(c)
@@ -681,6 +702,7 @@ pub fn create_blank(prompt: &str, engine: &str, dest_dir: &Path, bounds: Option<
         dest_dir: Some(dest_dir.to_string_lossy().to_string()),
         bounds,
         model: None,
+        agent: ConversationAgent::Claude,
     };
     save(&c)?;
     Ok(c)
@@ -944,11 +966,37 @@ pub fn tests_conversation() -> Conversation {
         dest_dir: None,
         bounds: None,
         model: None,
+        agent: ConversationAgent::Claude,
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn legacy_conversations_default_to_claude() {
+        let mut stored = serde_json::to_value(super::tests_conversation()).unwrap();
+        stored.as_object_mut().unwrap().remove("agent");
+        let conversation: super::Conversation = serde_json::from_value(stored).unwrap();
+        assert!(matches!(conversation.agent, super::ConversationAgent::Claude));
+    }
+
+    #[test]
+    fn opencode_conversations_keep_their_session_id() {
+        let mut conversation = super::tests_conversation();
+        conversation.agent = super::ConversationAgent::OpenCode {
+            provider: "opencode".into(),
+            model: "big-pickle".into(),
+            session_id: Some("session-123".into()),
+        };
+        let stored = serde_json::to_value(&conversation).unwrap();
+        let recovered: super::Conversation = serde_json::from_value(stored).unwrap();
+        assert!(matches!(
+            recovered.agent,
+            super::ConversationAgent::OpenCode { provider, model, session_id }
+                if provider == "opencode" && model == "big-pickle" && session_id.as_deref() == Some("session-123")
+        ));
+    }
+
     use super::*;
 
     // ---------------------------------------------- Claude session files
@@ -1833,7 +1881,11 @@ pub fn refresh_workspace(id: &str) {
         let parts = parts_of_3mf(&ws.join(SOURCE)).unwrap_or_default();
         instructions(&c.source_name, &Summary::of(&parts))
     };
-    let _ = std::fs::write(ws.join("CLAUDE.md"), text);
+    let instructions_file = match c.agent {
+        ConversationAgent::Claude => "CLAUDE.md",
+        ConversationAgent::OpenCode { .. } => "AGENTS.md",
+    };
+    let _ = std::fs::write(ws.join(instructions_file), text);
     let _ = write_tools(&ws);
     if current(id).is_file() && !previews_dir(id).join(format!("{THREE_QUARTER}.png")).is_file() {
         let _ = write_previews(id);
