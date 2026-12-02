@@ -723,13 +723,20 @@ async function chatSend(text, attachments) {
     if (CHAT.id === id) chatNote(tr("ia.sandbox_starting"), "muted");
   }
   try {
-    await invoke("ia_chat_send", {
+    const sent = await invoke("ia_chat_send", {
       id,
       text,
       images: images.map(({ name, media_type, data }) => ({ name, media_type, data })),
       models: models.map((m) => m.path),
     });
-    if (c) c.started = true;
+    if (sent && c) c.started = true;
+    if (!sent) {
+      if (CHAT.id === id) chatSetBusy(false);
+      else {
+        CHAT.busy.delete(id);
+        iaStatusChanged();
+      }
+    }
   } catch (e) {
     if (CHAT.id === id) {
       chatSetBusy(false);

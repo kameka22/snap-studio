@@ -627,10 +627,7 @@ function iaRenderModels() {
   if (aiUsesOpenCode()) return iaRenderOpenCodeModels();
   const list = aiModelChoices("anthropic");
   if (!list.some(([m]) => m === IA.newModel)) IA.newModel = "";
-  $("ia-models").innerHTML = `<select id="ia-claude-model">${list
-    .map(([m, name]) => `<option value="${esc(m)}"${m === IA.newModel ? " selected" : ""}>${esc(name)}</option>`)
-    .join("")}</select>`;
-  choiceSelect("ia-claude-model", { name: () => tr("ia.new.model"), search: () => tr("ai.model.search") });
+  iaModelChoice("ia-claude-model", list, IA.newModel);
 }
 
 function iaRenderOpenCodeModels() {
@@ -645,10 +642,20 @@ function iaRenderOpenCodeModels() {
     $("ia-models").replaceChildren();
     return;
   }
-  $("ia-models").innerHTML = `<select id="ia-oc-model">${list
-    .map(([m, name]) => `<option value="${esc(m)}"${m === IA.ocModel ? " selected" : ""}>${esc(name)}</option>`)
-    .join("")}</select>`;
-  choiceSelect("ia-oc-model", { name: () => tr("ia.new.model"), search: () => tr("ai.model.search") });
+  iaModelChoice("ia-oc-model", list, IA.ocModel);
+}
+
+function iaModelChoice(id, list, selected) {
+  let select = $(id);
+  if (!select) {
+    select = document.createElement("select");
+    select.id = id;
+    $("ia-models").replaceChildren(select);
+  }
+  select.innerHTML = list
+    .map(([value, name]) => `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(name)}</option>`)
+    .join("");
+  choiceSelect(select, { name: () => tr("ia.new.model"), search: () => tr("ai.model.search") });
 }
 
 /* The text area grows with what is typed, up to its maximum height. */

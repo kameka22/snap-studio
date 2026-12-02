@@ -1610,11 +1610,12 @@ async fn ia_chat_send(
     text: String,
     images: Vec<chat::Attachment>,
     models: Option<Vec<String>>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    let Some(pending) = chat::PendingSend::register(&id) else { return Ok(false) };
     tauri::async_runtime::spawn_blocking(move || {
         let c = ia::get(&id).map_err(ui_err)?;
         let models: Vec<PathBuf> = models.unwrap_or_default().into_iter().map(PathBuf::from).collect();
-        chat::send(&app, &c, &text, &images, &models).map_err(ui_err)
+        chat::send(&app, &c, &text, &images, &models, &pending).map_err(ui_err)
     })
     .await
     .map_err(ui_err)?
@@ -1630,8 +1631,8 @@ async fn ia_attach_files(paths: Vec<String>) -> Result<Vec<ia_attach::Staged>, S
 }
 
 #[tauri::command]
-fn ia_chat_stop(id: String) -> Result<(), String> {
-    chat::stop(&id).map_err(ui_err)
+async fn ia_chat_stop(id: String) -> Result<(), String> {
+    off_main(move || chat::stop(&id).map_err(ui_err)).await
 }
 
 /// Answers a permission request; `input` carries an `AskUserQuestion`'s answers.

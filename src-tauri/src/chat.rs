@@ -660,6 +660,43 @@ pub fn is_open(id: &str) -> bool {
     claude_pty::is_open(id) || crate::opencode::is_open(id)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SendState {
+    Preparing,
+    Cancelled,
+    Dispatched,
+}
+
+type SendSlot = Arc<Mutex<SendState>>;
+
+fn preparing_sends() -> &'static Mutex<HashMap<String, SendSlot>> {
+    static SENDS: OnceLock<Mutex<HashMap<String, SendSlot>>> = OnceLock::new();
+    SENDS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub struct PendingSend {
+    id: String,
+    state: SendSlot,
+}
+
+impl PendingSend {
+    pub fn register(id: &str) -> Option<Self> {
+        let mut sends = preparing_sends().lock().unwrap();
+        if sends.contains_key(id) {
+            return None;
+        }
+        let state = Arc::new(Mutex::new(SendState::Preparing));
+        sends.insert(id.to_string(), state.clone());
+        Some(Self { id: id.to_string(), state })
+    }
+}
+
+impl Drop for PendingSend {
+    fn drop(&mut self) {
+        preparing_sends().lock().unwrap().remove(&self.id);
+    }
+}
+
 /// Sends a message: typed into the waiting CLI, or — no Claude running —
 /// the prompt of a new one (a new session, or the resumed one). The message
 /// is logged with its attachments saved in the workspace.
@@ -667,7 +704,14 @@ pub fn is_open(id: &str) -> bool {
 /// `models` are paths of the user's files: copied into `sources/` first, so
 /// that one that can no longer be read stops the message before anything
 /// leaves (the copies already made are removed, as when Claude can't start).
-pub fn send(app: &AppHandle, c: &Conversation, text: &str, images: &[Attachment], models: &[PathBuf]) -> Result<()> {
+pub fn send(
+    app: &AppHandle,
+    c: &Conversation,
+    text: &str,
+    images: &[Attachment],
+    models: &[PathBuf],
+    pending: &PendingSend,
+) -> Result<bool> {
     // Two simultaneous messages would start two Claudes on one session.
     static GATE: OnceLock<Mutex<()>> = OnceLock::new();
     let _gate = GATE.get_or_init(|| Mutex::new(())).lock().unwrap();
@@ -697,6 +741,11 @@ pub fn send(app: &AppHandle, c: &Conversation, text: &str, images: &[Attachment]
     let (logged, names) = save_attachments(&ws, text, images, &staged);
     saved.extend(names.iter().cloned());
     let prompt = prompt_of(text, &staged, &names);
+    let mut state = pending.state.lock().unwrap();
+    if *state == SendState::Cancelled {
+        undo(&staged, &saved);
+        return Ok(false);
+    }
     let sent = match &c.agent {
         ConversationAgent::OpenCode { .. } if crate::opencode::is_open(&c.id) => crate::opencode::prompt(&c.id, &prompt),
         ConversationAgent::OpenCode { .. } => start_opencode(app, c, prompt),
@@ -707,8 +756,9 @@ pub fn send(app: &AppHandle, c: &Conversation, text: &str, images: &[Attachment]
         undo(&staged, &saved);
         return Err(e);
     }
+    *state = SendState::Dispatched;
     log_append(&ws, &[logged]);
-    Ok(())
+    Ok(true)
 }
 
 /// Starts the conversation's Claude with its first message.
@@ -765,6 +815,14 @@ fn start_opencode(app: &AppHandle, c: &Conversation, prompt: String) -> Result<(
 
 /// Interrupts the current turn; the CLI stays for the next message.
 pub fn stop(id: &str) -> Result<()> {
+    let slot = preparing_sends().lock().unwrap().get(id).cloned();
+    if let Some(slot) = slot {
+        let mut state = slot.lock().unwrap();
+        if *state != SendState::Dispatched {
+            *state = SendState::Cancelled;
+            return Ok(());
+        }
+    }
     if crate::opencode::is_open(id) {
         return crate::opencode::cancel(id);
     }
