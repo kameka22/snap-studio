@@ -355,6 +355,19 @@ pub fn is_auth_error(message: &str) -> bool {
 
 // ------------------------------------------------------------ sessions
 
+#[derive(Default)]
+struct Turns {
+    active: Option<String>,
+    queued: usize,
+    cancelled: usize,
+}
+
+impl Turns {
+    fn is_busy(&self) -> bool {
+        self.active.is_some() || self.queued > 0
+    }
+}
+
 struct Session {
     /// None once closed: OpenCode reads the end of its input and stops.
     stdin: Mutex<Option<ChildStdin>>,
@@ -365,12 +378,9 @@ struct Session {
     /// params).
     requests: Mutex<HashMap<String, (Value, Value)>>,
     translator: Mutex<Translator>,
-    /// The ACP session, once created or loaded.
-    session_id: Mutex<Option<String>>,
-    cancelled_before_prompt: AtomicBool,
+    turns: Mutex<Turns>,
     /// Updates are a loaded session's history, not new.
     replaying: AtomicBool,
-    busy: AtomicBool,
     /// Closing: a message sent now starts a new OpenCode.
     retired: AtomicBool,
     prompts: Mutex<Option<Sender<String>>>,
@@ -429,7 +439,7 @@ pub fn is_open(key: &str) -> bool {
 }
 
 pub fn is_busy(key: &str) -> bool {
-    session(key).is_some_and(|s| s.busy.load(Ordering::SeqCst))
+    session(key).is_some_and(|s| s.turns.lock().unwrap().is_busy())
 }
 
 /// Starts OpenCode with `prompt` as its first message. `on_session` gets the
@@ -462,10 +472,8 @@ pub fn start(spec: Spec, prompt: String, listener: Listener, on_session: Box<dyn
         pending: Mutex::new(HashMap::new()),
         requests: Mutex::new(HashMap::new()),
         translator: Mutex::new(Translator::default()),
-        session_id: Mutex::new(None),
-        cancelled_before_prompt: AtomicBool::new(false),
+        turns: Mutex::new(Turns { queued: 1, ..Turns::default() }),
         replaying: AtomicBool::new(false),
-        busy: AtomicBool::new(true),
         retired: AtomicBool::new(false),
         prompts: Mutex::new(Some(ptx.clone())),
         stderr: Mutex::new(String::new()),
@@ -553,7 +561,7 @@ fn read_loop(key: &str, sess: Arc<Session>, out: impl BufRead, listener: Listene
     sess.prompts.lock().unwrap().take();
     let code = sess.child.lock().unwrap().wait().ok().and_then(|s| s.code());
     let failed = code.is_some_and(|c| c != 0);
-    let was_busy = sess.busy.swap(false, Ordering::SeqCst);
+    let was_busy = std::mem::take(&mut *sess.turns.lock().unwrap()).is_busy();
     let stderr = if failed || was_busy { sess.stderr.lock().unwrap().trim().to_string() } else { String::new() };
     {
         let mut reg = sessions().lock().unwrap();
@@ -567,7 +575,7 @@ fn read_loop(key: &str, sess: Arc<Session>, out: impl BufRead, listener: Listene
 /// Sets the session up, then sends the prompts one after the other.
 fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Listener, on_session: Box<dyn Fn(&str) + Send>) {
     let fail = |message: String| {
-        sess.busy.store(false, Ordering::SeqCst);
+        *sess.turns.lock().unwrap() = Turns::default();
         let auth = is_auth_error(&message);
         if auth {
             listener(json!({ "type": "auth_failed" }));
@@ -627,18 +635,19 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
     }
 
     while let Ok(text) = prompts.recv() {
-        sess.busy.store(true, Ordering::SeqCst);
         let started = Instant::now();
         let request = {
-            let mut active = sess.session_id.lock().unwrap();
-            if sess.cancelled_before_prompt.swap(false, Ordering::SeqCst) {
-                sess.busy.store(false, Ordering::SeqCst);
-                drop(active);
+            let mut turns = sess.turns.lock().unwrap();
+            let Some(queued) = turns.queued.checked_sub(1) else { break };
+            turns.queued = queued;
+            if turns.cancelled > 0 {
+                turns.cancelled -= 1;
+                drop(turns);
                 listener(json!({ "type": "result", "subtype": "error_during_execution", "is_error": true }));
                 continue;
             }
             let request = sess.request("session/prompt", json!({ "sessionId": sid, "prompt": [{ "type": "text", "text": text }] }));
-            *active = Some(sid.clone());
+            turns.active = Some(sid.clone());
             request
         };
         let answer = request.and_then(|rx| {
@@ -652,11 +661,7 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         sess.requests.lock().unwrap().clear();
         let usage = std::mem::take(&mut sess.translator.lock().unwrap().usage);
         let ms = started.elapsed().as_millis() as u64;
-        {
-            let mut active = sess.session_id.lock().unwrap();
-            *active = None;
-            sess.busy.store(false, Ordering::SeqCst);
-        }
+        sess.turns.lock().unwrap().active = None;
         match answer.and_then(rpc_result) {
             Ok(r) if r["stopReason"] == "cancelled" => listener(json!({
                 "type": "result", "subtype": "error_during_execution", "is_error": true, "duration_ms": ms, "usage": usage,
@@ -704,8 +709,10 @@ fn close_session(sess: &Arc<Session>) {
 pub fn prompt(key: &str, text: &str) -> Result<()> {
     let sess = session(key).ok_or_else(|| anyhow!(crate::t!("err.terminal_closed")))?;
     let tx = sess.prompts.lock().unwrap().clone().ok_or_else(|| anyhow!(crate::t!("err.terminal_closed")))?;
-    sess.busy.store(true, Ordering::SeqCst);
-    tx.send(text.to_string()).map_err(|_| anyhow!(crate::t!("err.terminal_closed")))
+    let mut turns = sess.turns.lock().unwrap();
+    tx.send(text.to_string()).map_err(|_| anyhow!(crate::t!("err.terminal_closed")))?;
+    turns.queued += 1;
+    Ok(())
 }
 
 /// Interrupts the current turn; OpenCode stays for the next message.
@@ -716,11 +723,9 @@ pub fn cancel(key: &str) -> Result<()> {
     for (id, _) in waiting {
         let _ = sess.write(&json!({ "jsonrpc": "2.0", "id": id, "result": { "outcome": { "outcome": "cancelled" } } }));
     }
-    let active = sess.session_id.lock().unwrap();
-    let Some(sid) = active.as_ref() else {
-        if sess.busy.load(Ordering::SeqCst) {
-            sess.cancelled_before_prompt.store(true, Ordering::SeqCst);
-        }
+    let mut turns = sess.turns.lock().unwrap();
+    let Some(sid) = turns.active.as_ref() else {
+        turns.cancelled = turns.queued.min(turns.cancelled + 1);
         return Ok(());
     };
     sess.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": sid } }))
