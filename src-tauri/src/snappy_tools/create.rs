@@ -57,7 +57,14 @@ pub(crate) static TOOLS: &[Tool] = &[
 pub fn create_list(_: &Value) -> Result<Value> {
     let list: Vec<Value> = crate::ia_list()
         .into_iter()
-        .map(|c| json!({ "id": c.id, "title": c.title, "object": c.source_name, "updated_at": c.updated_at, "mode": c.engine }))
+        .map(|c| {
+            // The id `create_manage`'s model action takes: Claude's, or OpenCode's `provider/model`.
+            let model = match &c.agent {
+                crate::ia::ConversationAgent::OpenCode { provider, model, .. } => Some(format!("{provider}/{model}")),
+                crate::ia::ConversationAgent::Claude => c.model.clone(),
+            };
+            json!({ "id": c.id, "title": c.title, "object": c.source_name, "updated_at": c.updated_at, "mode": c.engine, "model": model })
+        })
         .collect();
     Ok(json!({ "conversations": list }))
 }
@@ -131,7 +138,7 @@ pub fn create_manage_params() -> Value {
             "action": { "type": "string", "enum": ["rename", "duplicate", "delete", "revert", "stop", "model"] },
             "title": { "type": "string", "description": "rename: the new title." },
             "version": { "type": "integer", "description": "revert: the version's number, from create_versions." },
-            "model": { "type": "string", "description": "model: a Claude model id, or empty for the account's default." },
+            "model": { "type": "string", "description": "model: an id like create_list's (Claude's, or `provider/model` on OpenCode, same provider), or empty for Claude's default." },
         },
         "required": ["conversation", "action"],
     })

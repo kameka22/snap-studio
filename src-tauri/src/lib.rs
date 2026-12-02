@@ -1611,7 +1611,7 @@ async fn ia_chat_send(
     images: Vec<chat::Attachment>,
     models: Option<Vec<String>>,
 ) -> Result<bool, String> {
-    let Some(pending) = chat::PendingSend::register(&id) else { return Ok(false) };
+    let pending = chat::PendingSend::register(&id);
     tauri::async_runtime::spawn_blocking(move || {
         let c = ia::get(&id).map_err(ui_err)?;
         let models: Vec<PathBuf> = models.unwrap_or_default().into_iter().map(PathBuf::from).collect();

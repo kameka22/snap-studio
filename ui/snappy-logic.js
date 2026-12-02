@@ -50,6 +50,8 @@ function snappyItems(ev) {
     case "system":
       // OpenCode tries the provider again by itself.
       if (ev.subtype === "opencode_retry") out.push({ kind: "retry", n: ev.attempt, error: ev.error || "" });
+      // OpenCode could not reopen Snappy's session: a new one goes on.
+      if (ev.subtype === "opencode_session_lost") out.push({ kind: "note", key: "snappy.forgotten" });
       break;
   }
   return out;

@@ -176,7 +176,7 @@
     <span id="ia-engine-tag" class="ia-tag"></span>
     <div id="ia-dacts" class="tb-group hidden">
       <button id="ia-folder" class="tb-btn" title="Show the working folder" data-i18n-title="ia.show_workspace"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
-      <button id="ia-delete" class="btn ia-delete-btn" title="Delete the conversation and its Claude session" data-i18n-title="ia.delete.button_title"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z"/></svg><span data-i18n="ia.delete.button">Delete Conversation</span></button>
+      <button id="ia-delete" class="btn ia-delete-btn" title="Delete the conversation and its AI session" data-i18n-title="ia.delete.button_title"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z"/></svg><span data-i18n="ia.delete.button">Delete Conversation</span></button>
     </div>
   </div>
   <div class="tb-actions" data-for="prepare">
@@ -822,8 +822,8 @@
             <option value="pending" data-i18n="ia.list.state_pending">Not saved</option>
           </select>
         </div>
-        <div class="ia-frow"><span data-i18n="ia.list.engine">Where Claude runs</span>
-          <select id="ia-f-engine" aria-label="Where Claude runs" data-i18n-aria="ia.list.engine">
+        <div class="ia-frow"><span data-i18n="ia.list.engine">Where the AI runs</span>
+          <select id="ia-f-engine" aria-label="Where the AI runs" data-i18n-aria="ia.list.engine">
             <option value="all" data-i18n="ia.list.engine_all">All modes</option>
             <option value="local" data-i18n="ia.engine.local_short">On this Mac</option>
             <option value="container" data-i18n="ia.engine.container_short">Sandbox</option>
@@ -858,7 +858,7 @@
             </div>
             <div id="ia-wait" class="ia-wait hidden">
               <div class="ia-wait-bed"></div>
-              <span data-i18n="ia.waiting">Waiting for Claude's first mesh…</span>
+              <span data-i18n="ia.waiting">Waiting for the AI's first mesh…</span>
             </div>
           </div>
           <div id="ia-dock" class="ia-dock" role="toolbar" aria-label="Details" data-i18n-aria="ia.details">
@@ -888,18 +888,18 @@
                 <svg viewBox="0 0 24 24"><path d="M16.5 6.5v10a4.5 4.5 0 0 1-9 0V5a3 3 0 0 1 6 0v10.5a1.5 1.5 0 0 1-3 0V6.5H9v9a3 3 0 0 0 6 0V5a4.5 4.5 0 0 0-9 0v11.5a6 6 0 0 0 12 0v-10z"/></svg>
               </button>
               <select id="chat-model" class="chat-model" title="Model for this conversation" data-i18n-title="chat.model.title"></select>
-              <textarea id="chat-input" rows="1" placeholder="Message Claude…" data-i18n-placeholder="chat.placeholder"></textarea>
+              <textarea id="chat-input" rows="1" placeholder="Message the AI…" data-i18n-placeholder="chat.placeholder"></textarea>
               <button id="chat-send" class="chat-send" title="Send" data-i18n-title="chat.send" disabled>
                 <svg viewBox="0 0 24 24"><path d="M12 4 5 11l1.4 1.4L11 7.8V20h2V7.8l4.6 4.6L19 11z"/></svg>
               </button>
-              <button id="chat-stop" class="chat-send stop hidden" title="Stop Claude's answer without deleting anything (Esc)" data-i18n-title="ia.stop.title">
-                <svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg><span data-i18n="ia.stop.button">Stop Claude</span>
+              <button id="chat-stop" class="chat-send stop hidden" title="Stop the answer without deleting anything (Esc)" data-i18n-title="ia.stop.title">
+                <svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg><span data-i18n="ia.stop.button">Stop</span>
               </button>
             </div>
           </div>
         </div>
         <div id="ia-term" class="ia-term"></div>
-        <button id="ia-term-stop" class="ia-term-stop hidden" title="Stop Claude's current answer (Esc)" data-i18n-title="ia.stop.term_title"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg><span data-i18n="ia.stop.button">Stop Claude</span></button>
+        <button id="ia-term-stop" class="ia-term-stop hidden" title="Stop the current answer (Esc)" data-i18n-title="ia.stop.term_title"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></svg><span data-i18n="ia.stop.button">Stop</span></button>
       </div>
     </div>
   </div>
@@ -913,7 +913,7 @@
     <div class="ia-paths">
       <div class="ia-path">
         <h2 data-i18n="ia.empty.create">Create an object</h2>
-        <p data-i18n="ia.empty.create_text">Describe it, Claude models it from scratch.</p>
+        <p data-i18n="ia.empty.create_text">Describe it, the AI models it from scratch.</p>
         <button id="ia-empty-new" class="btn primary" data-i18n="ia.new_object">New Object</button>
       </div>
       <div class="ia-path">
@@ -1258,7 +1258,7 @@
       </label>
       <div class="grow-row snappy-use snappy-more">
         <span class="k"><span data-i18n="settings.snappy.context">Conversation</span>
-          <span class="sub" data-i18n="settings.snappy.context.sub">How full Snappy's context is. Near the limit, Claude summarizes the conversation by itself and goes on; a new conversation forgets everything but its memory.</span>
+          <span class="sub" data-i18n="settings.snappy.context.sub">How full Snappy's context is. Near the limit, the AI summarizes the conversation by itself and goes on; a new conversation forgets everything but its memory.</span>
           <span class="snappy-meter" id="snappy-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="Context used" data-i18n-aria="settings.snappy.context_aria"><i></i></span>
           <span class="snappy-meter-text" id="snappy-meter-text"></span>
         </span>
@@ -1685,7 +1685,7 @@
     <div id="iadel-text" class="det-sub" data-i18n="ia.delete.text">This cannot be undone. Your saved files are not touched.</div>
     <div class="set-section" data-i18n="ia.delete.what">What will be deleted</div>
     <ul id="iadel-list" class="group iadel-list"></ul>
-    <div class="iadel-keep" data-i18n="ia.delete.keep">Claude's shared prompt history (history.jsonl) and the 3MF files you saved are kept.</div>
+    <div id="iadel-keep" class="iadel-keep" data-i18n="ia.delete.keep">Claude's shared prompt history (history.jsonl) and the 3MF files you saved are kept.</div>
     <div class="modal-actions">
       <button id="iadel-cancel" class="btn" data-cancel data-i18n="common.cancel">Cancel</button>
       <button id="iadel-go" class="btn destructive" data-i18n="ia.delete.confirm">Delete Conversation</button>

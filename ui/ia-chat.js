@@ -467,6 +467,8 @@ function chatHandle(ev, live) {
       // OpenCode tries the provider again by itself, until it gives up or
       // the turn is stopped.
       if (ev.subtype === "opencode_retry" && live) chatNote(tr("chat.opencode_retry", { n: ev.attempt, error: ev.error || "" }), "muted");
+      // OpenCode could not reopen the session: a new one goes on.
+      if (ev.subtype === "opencode_session_lost") chatNote(tr("chat.opencode_session_lost"), "muted");
       break;
     case "stream_event": {
       const e = ev.event || {};

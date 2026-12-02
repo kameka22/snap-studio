@@ -38,6 +38,8 @@ assert.deepStrictEqual(S.snappyItems({ type: "system" }), []);
 assert.deepStrictEqual(S.snappyItems({ type: "system", subtype: "opencode_retry", attempt: 2, error: "Rate limit exceeded" }), [
   { kind: "retry", n: 2, error: "Rate limit exceeded" },
 ]);
+// OpenCode could not reopen the session: Snappy says it forgot.
+assert.deepStrictEqual(S.snappyItems({ type: "system", subtype: "opencode_session_lost" }), [{ kind: "note", key: "snappy.forgotten" }]);
 // The app's tools through OpenCode keep Claude's names.
 assert.strictEqual(S.snappyItems({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name: "mcp__snap-studio__memory_read" }] } })[0].name, "memory_read");
 assert.deepStrictEqual(S.snappyItems(null), []);

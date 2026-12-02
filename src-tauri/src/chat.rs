@@ -669,8 +669,11 @@ enum SendState {
 
 type SendSlot = Arc<Mutex<SendState>>;
 
-fn preparing_sends() -> &'static Mutex<HashMap<String, SendSlot>> {
-    static SENDS: OnceLock<Mutex<HashMap<String, SendSlot>>> = OnceLock::new();
+/// The messages of each conversation still being prepared (attachments
+/// copied, the engine starting): several when one is sent meanwhile, each
+/// waiting its turn behind `send`'s gate.
+fn preparing_sends() -> &'static Mutex<HashMap<String, Vec<SendSlot>>> {
+    static SENDS: OnceLock<Mutex<HashMap<String, Vec<SendSlot>>>> = OnceLock::new();
     SENDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -680,20 +683,22 @@ pub struct PendingSend {
 }
 
 impl PendingSend {
-    pub fn register(id: &str) -> Option<Self> {
-        let mut sends = preparing_sends().lock().unwrap();
-        if sends.contains_key(id) {
-            return None;
-        }
+    pub fn register(id: &str) -> Self {
         let state = Arc::new(Mutex::new(SendState::Preparing));
-        sends.insert(id.to_string(), state.clone());
-        Some(Self { id: id.to_string(), state })
+        preparing_sends().lock().unwrap().entry(id.to_string()).or_default().push(state.clone());
+        Self { id: id.to_string(), state }
     }
 }
 
 impl Drop for PendingSend {
     fn drop(&mut self) {
-        preparing_sends().lock().unwrap().remove(&self.id);
+        let mut sends = preparing_sends().lock().unwrap();
+        if let Some(slots) = sends.get_mut(&self.id) {
+            slots.retain(|s| !Arc::ptr_eq(s, &self.state));
+            if slots.is_empty() {
+                sends.remove(&self.id);
+            }
+        }
     }
 }
 
@@ -816,14 +821,14 @@ fn start_opencode(app: &AppHandle, c: &Conversation, prompt: String) -> Result<(
     Ok(())
 }
 
-/// Interrupts the current turn; the CLI stays for the next message.
+/// Interrupts the current turn, and the messages still being prepared; the
+/// CLI stays for the next message.
 pub fn stop(id: &str) -> Result<()> {
-    let slot = preparing_sends().lock().unwrap().get(id).cloned();
-    if let Some(slot) = slot {
+    let slots = preparing_sends().lock().unwrap().get(id).cloned().unwrap_or_default();
+    for slot in slots {
         let mut state = slot.lock().unwrap();
         if *state != SendState::Dispatched {
             *state = SendState::Cancelled;
-            return Ok(());
         }
     }
     if crate::opencode::is_open(id) {
@@ -934,6 +939,20 @@ mod tests {
     use super::*;
 
     const TRANSCRIPT: &str = include_str!("../tests/fixtures/chat-transcript.jsonl");
+
+    #[test]
+    fn a_message_sent_while_another_is_prepared_waits_and_stop_cancels_both() {
+        let id = "pending-two";
+        let first = PendingSend::register(id);
+        let second = PendingSend::register(id);
+        stop(id).unwrap();
+        assert!(*first.state.lock().unwrap() == SendState::Cancelled);
+        assert!(*second.state.lock().unwrap() == SendState::Cancelled);
+        drop(first);
+        assert_eq!(preparing_sends().lock().unwrap()[id].len(), 1);
+        drop(second);
+        assert!(!preparing_sends().lock().unwrap().contains_key(id));
+    }
 
     fn conv(engine: &str) -> Conversation {
         let mut c = crate::ia::tests_conversation();

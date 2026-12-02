@@ -209,7 +209,7 @@ function setAiModelRender(off) {
     : `<option value="">—</option>`;
   sel.value = choices.some(([v]) => v === current) ? current : choices[0]?.[0] || "";
   sel.disabled = !choices.length;
-  $("set-ai-model-sub").textContent = tr(!choices.length ? "settings.ai.model.none" : aiViaOpenCode(provider) ? "settings.ai.model.sub.opencode" : "settings.ai.model.sub");
+  $("set-ai-model-sub").textContent = tr(!choices.length ? "settings.ai.model.none" : "settings.ai.model.sub");
 }
 choiceSelect("set-ai-model", { name: () => tr("settings.ai.model.k"), search: () => tr("ai.model.search") });
 $("set-ai-model").addEventListener("change", (e) => {

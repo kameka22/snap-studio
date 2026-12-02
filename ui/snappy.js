@@ -229,11 +229,13 @@ Object.assign(SNAP_PAGE, {
   close: snappyClose,
   wide: () => snappyWide(!$("snappy").classList.contains("wide")),
   mood: snappyMood,
-  // Snappy answers with the provider chosen (ai-setup.js): Claude signs in
-  // here, a provider through OpenCode, the free models in Settings.
-  auth: () => {
-    const p = aiProvider();
-    if (!aiUsesOpenCode()) authOpen({ engine: "local" });
+  // The provider Snappy runs on, which may lag the one chosen until that
+  // one lists its models (ai-setup.js): Claude signs in here, a provider
+  // through OpenCode, the free models in Settings.
+  auth: async () => {
+    const model = await invoke("snappy_model").catch(() => null);
+    const p = typeof model === "string" && model.includes("/") ? model.split("/")[0] : "anthropic";
+    if (p === "anthropic") authOpen({ engine: "local" });
     else if (p === "opencode") aiOpenSettings();
     else authOpenOpenCode(p);
   },

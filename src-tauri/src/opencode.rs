@@ -32,6 +32,12 @@ const PROTOCOL_VERSION: u64 = 1;
 const SETUP_TIMEOUT: Duration = Duration::from_secs(120);
 /// What is kept of OpenCode's stderr, for the message when it stops.
 const STDERR_CAP: usize = 4_000;
+/// How long a closed OpenCode may take to end by itself before it is killed.
+const CLOSE_GRACE: Duration = Duration::from_secs(3);
+/// How long a stopped turn may take to end before OpenCode is closed: a
+/// provider retrying, or an OpenCode that no longer answers, would keep the
+/// turn forever.
+const CANCEL_GRACE: Duration = Duration::from_secs(10);
 
 // ------------------------------------------------------------ launch
 
@@ -452,6 +458,12 @@ struct Session {
     replaying: AtomicBool,
     /// Closing: a message sent now starts a new OpenCode.
     retired: AtomicBool,
+    /// The number of the turn in progress (0: none yet), and whether Stop
+    /// was asked for it.
+    turn_no: AtomicU64,
+    cancelling: AtomicBool,
+    /// OpenCode's process id, which is also its process group's.
+    pid: u32,
     prompts: Mutex<Option<Sender<String>>>,
     stderr: Mutex<String>,
 }
@@ -529,8 +541,12 @@ pub fn start(spec: Spec, prompt: String, listener: Listener, on_session: Box<dyn
     if let Some(path) = crate::pty::child_path() {
         cmd.env("PATH", path);
     }
+    // A group of its own: the commands its shell tool starts end with it.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     crate::util::no_window(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| anyhow!(crate::t!("err.no_opencode") + &format!(" ({e})")))?;
+    let pid = child.id();
     let stdin = child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?;
     let stdout = child.stdout.take().ok_or_else(|| anyhow!("no stdout"))?;
     let stderr = child.stderr.take();
@@ -545,6 +561,9 @@ pub fn start(spec: Spec, prompt: String, listener: Listener, on_session: Box<dyn
         turns: Mutex::new(Turns { queued: 1, ..Turns::default() }),
         replaying: AtomicBool::new(false),
         retired: AtomicBool::new(false),
+        turn_no: AtomicU64::new(0),
+        cancelling: AtomicBool::new(false),
+        pid,
         prompts: Mutex::new(Some(ptx.clone())),
         stderr: Mutex::new(String::new()),
     });
@@ -629,17 +648,31 @@ fn read_loop(key: &str, sess: Arc<Session>, out: impl BufRead, listener: Listene
     // Stopped: nothing waits any more.
     sess.pending.lock().unwrap().clear();
     sess.prompts.lock().unwrap().take();
-    let code = sess.child.lock().unwrap().wait().ok().and_then(|s| s.code());
+    // Polled, not waited for with the lock held: a close must still reach
+    // the process to kill it.
+    let code = loop {
+        match sess.child.lock().unwrap().try_wait() {
+            Ok(Some(status)) => break status.code(),
+            Ok(None) => {}
+            Err(_) => break None,
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
     let failed = code.is_some_and(|c| c != 0);
     let was_busy = std::mem::take(&mut *sess.turns.lock().unwrap()).is_busy();
     let stderr = if failed || was_busy { sess.stderr.lock().unwrap().trim().to_string() } else { String::new() };
-    {
+    let replaced = {
         let mut reg = sessions().lock().unwrap();
         if reg.get(key).is_some_and(|s| Arc::ptr_eq(s, &sess)) {
             reg.remove(key);
         }
+        reg.contains_key(key)
+    };
+    // A newer OpenCode already runs for the key (this one was closed for a
+    // new model, a new sign-in…): its turn is not this one's to end.
+    if !replaced {
+        listener(json!({ "type": "exited", "code": code, "stderr": stderr }));
     }
-    listener(json!({ "type": "exited", "code": code, "stderr": stderr }));
 }
 
 /// Sets the session up, then sends the prompts one after the other.
@@ -674,7 +707,11 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
         sess.replaying.store(false, Ordering::SeqCst);
         match loaded {
             Ok(_) => sid = Some(stored.to_string()),
-            Err(e) => eprintln!("[opencode] session {stored} not loaded, starting a new one: {e}"),
+            Err(e) => {
+                eprintln!("[opencode] session {stored} not loaded, starting a new one: {e}");
+                // Said: the model no longer remembers what was said before.
+                listener(json!({ "type": "system", "subtype": "opencode_session_lost" }));
+            }
         }
     }
     let new_session = sid.is_none();
@@ -720,6 +757,8 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
             }
             let request = sess.request("session/prompt", json!({ "sessionId": sid, "prompt": [{ "type": "text", "text": text }] }));
             turns.active = Some(sid.clone());
+            sess.cancelling.store(false, Ordering::SeqCst);
+            sess.turn_no.fetch_add(1, Ordering::SeqCst);
             request
         };
         let answer = request.and_then(|rx| {
@@ -742,6 +781,10 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
                 "type": "result", "subtype": "error", "is_error": true, "duration_ms": ms, "result": crate::t!("chat.refused"),
             })),
             Ok(_) => listener(json!({ "type": "result", "subtype": "success", "is_error": false, "duration_ms": ms, "usage": usage })),
+            // Stopped, and closed because the turn would not end: a stop.
+            Err(_) if sess.cancelling.load(Ordering::SeqCst) => listener(json!({
+                "type": "result", "subtype": "error_during_execution", "is_error": true, "duration_ms": ms, "usage": usage,
+            })),
             Err(e) => {
                 let message = e.to_string();
                 if is_auth_error(&message) {
@@ -753,27 +796,40 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
     }
 }
 
-/// Ends OpenCode: closing its input stops it; killed if it lingers.
+/// Ends OpenCode, and returns once it has: closing its input stops it;
+/// killed if it lingers. What its shell tool started ends with its group.
 fn close_session(sess: &Arc<Session>) {
     sess.retired.store(true, Ordering::SeqCst);
     sess.prompts.lock().unwrap().take();
     // Dropping the pipe ends OpenCode's input.
     sess.stdin.lock().unwrap().take();
-    let s = sess.clone();
-    std::thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(3);
-        loop {
-            let done = s.child.lock().unwrap().try_wait().map(|r| r.is_some()).unwrap_or(true);
-            if done {
-                return;
-            }
-            if Instant::now() > deadline {
-                let _ = s.child.lock().unwrap().kill();
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(100));
+    let deadline = Instant::now() + CLOSE_GRACE;
+    loop {
+        let done = sess.child.lock().unwrap().try_wait().map(|r| r.is_some()).unwrap_or(true);
+        if done {
+            break;
         }
-    });
+        if Instant::now() > deadline {
+            let _ = sess.child.lock().unwrap().kill();
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    kill_group(sess);
+}
+
+/// Ends what is left of OpenCode's process group: commands its shell tool
+/// started.
+fn kill_group(sess: &Session) {
+    #[cfg(unix)]
+    if let Ok(pid) = libc::pid_t::try_from(sess.pid) {
+        if pid > 1 {
+            // SAFETY: a plain signal to the group OpenCode was started in.
+            unsafe { libc::killpg(pid, libc::SIGKILL) };
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = sess;
 }
 
 /// Sends a message to a running OpenCode; it waits its turn after the
@@ -800,7 +856,21 @@ pub fn cancel(key: &str) -> Result<()> {
         turns.cancelled = turns.queued.min(turns.cancelled + 1);
         return Ok(());
     };
-    sess.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": sid } }))
+    sess.cancelling.store(true, Ordering::SeqCst);
+    let sent = sess.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": sid } }));
+    drop(turns);
+    // The same turn still going after the grace: OpenCode is closed, which
+    // ends the turn as stopped; the next message loads the session again.
+    let turn = sess.turn_no.load(Ordering::SeqCst);
+    std::thread::spawn(move || {
+        std::thread::sleep(CANCEL_GRACE);
+        let stuck = sess.turn_no.load(Ordering::SeqCst) == turn && sess.turns.lock().unwrap().active.is_some();
+        if stuck && !sess.retired.load(Ordering::SeqCst) {
+            eprintln!("[opencode] turn not stopped after {CANCEL_GRACE:?}: closing OpenCode");
+            close_session(&sess);
+        }
+    });
+    sent
 }
 
 /// The permission request waiting under `id`, as OpenCode sent it (tests).
@@ -828,8 +898,8 @@ pub fn retire(key: &str) {
     }
 }
 
-/// Ends a conversation's OpenCode. Nothing is lost: the next message loads
-/// the session again.
+/// Ends a conversation's OpenCode, and returns once it has. Nothing is
+/// lost: the next message loads the session again.
 pub fn close(key: &str) {
     let sess = sessions().lock().unwrap().remove(key);
     if let Some(s) = sess {
@@ -843,6 +913,7 @@ pub fn close_all() {
     for s in all {
         s.retired.store(true, Ordering::SeqCst);
         let _ = s.child.lock().unwrap().kill();
+        kill_group(&s);
     }
 }
 
@@ -1155,6 +1226,7 @@ for line in sys.stdin:
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "result"));
         assert_eq!(*ids.lock().unwrap(), vec!["ses_new".to_string()]);
         assert_eq!(texts(&got.lock().unwrap()), vec!["pong hi @opencode/big-pickle"], "the failed load's history is not shown");
+        assert!(got.lock().unwrap().iter().any(|x| x["subtype"] == "opencode_session_lost"), "the lost session is said");
         assert!(!is_busy("oc-test"));
 
         // A permission card, answered.

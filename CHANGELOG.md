@@ -62,6 +62,13 @@ with its packages for macOS, Windows and Linux. What comes next:
   expects, a provider OpenCode keeps retrying is said in the chat instead of
   leaving the dots running, tool names and files show again, and API keys
   and provider sign-ins reach OpenCode 2's own credential store.
+- **Conversations on another provider than Claude** (#120): the chat, its
+  Stop button and the delete sheet no longer speak of Claude, and Snappy's
+  sign-in button opens the provider it really runs on. A message sent while
+  the previous one was still being prepared is no longer lost. Stop ends
+  a turn OpenCode no longer answers, an OpenCode closed for a new model no
+  longer ends the next turn, and the commands its shell started stop with
+  it. A session OpenCode cannot reopen is said in the chat.
 
 ## [0.21.0] — 2026-12-01
 

@@ -933,8 +933,11 @@ async function iaAskDelete(id) {
   if (typeof CHAT !== "undefined" && CHAT.busy.has(id)) rows.push([tr("ia.delete.item_answering"), true]);
   else if (plan.running) rows.push([tr("ia.delete.item_running"), false]);
   rows.push([tr("ia.delete.item_folder"), false]);
-  rows.push([plan.files ? tr("ia.delete.item_session", { n: plan.files }) : tr("ia.delete.item_nosession"), false]);
+  // Claude's session files and shared history: an OpenCode conversation has none.
+  const claude = !iaOnOpenCode(c);
+  if (claude) rows.push([plan.files ? tr("ia.delete.item_session", { n: plan.files }) : tr("ia.delete.item_nosession"), false]);
   $("iadel-list").innerHTML = rows.map(([t, warn]) => `<li${warn ? ' class="warn"' : ""}>${esc(t)}</li>`).join("");
+  $("iadel-keep").textContent = tr(claude ? "ia.delete.keep" : "ia.delete.keep_files");
   $("iadel-go").disabled = false;
   openSheet($("iadelmodal"));
   // Cancel has the focus: Enter alone must not delete.

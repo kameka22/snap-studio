@@ -84,6 +84,24 @@ conversations when the app still spoke OpenCode 1:
   longer has `--provider`.
 - **`usage_update`'s cost is `{ amount, currency }`.**
 
+The process lifecycle (`opencode.rs`) holds what broke turns:
+
+- **A closed OpenCode ends late.** Its exit came after the next message had
+  started a new OpenCode, and its `exited` ended that new turn. An exit is
+  now said only when no newer OpenCode runs for the conversation, and
+  `close` returns once the process has ended.
+- **`session/cancel` is only a request.** A provider retrying, or an
+  OpenCode that no longer answers, kept a stopped turn forever: after
+  `CANCEL_GRACE` OpenCode is closed and the turn ends as stopped.
+- **OpenCode's shell tool starts commands of its own.** Killing OpenCode
+  left them running: it starts in its own process group, ended with it.
+- **A session that cannot be loaded is replaced by a new one**, which
+  remembers nothing: said in the chat (`opencode_session_lost`).
+
+User-facing words name "the AI", not Claude, wherever a conversation may
+run on another provider. Claude is named only where only Claude can be
+(its account, its sandbox, its session files).
+
 ## Sandbox options
 
 | Mode | Approach | Gate |
