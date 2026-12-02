@@ -2854,5 +2854,13 @@
   "auth.oc.sub": "下の OpenCode がサインインを案内します。プロバイダにページがあればブラウザで開き、なければ API キーを求めます。",
   "auth.oc.term": "OpenCode（矢印キーと Enter で選択）：",
   "auth.oc.done": "OpenCode が終了しました。Snap Studio がサインインを確認します。",
-  "ia.locked_opencode": "この会話には {provider} にサインインした OpenCode が必要です。それまでは履歴のみです（設定 → AI）。"
+  "ia.locked_opencode": "この会話には {provider} にサインインした OpenCode が必要です。それまでは履歴のみです（設定 → AI）。",
+  "ai.intro.title": "AI が無料で、選べるように",
+  "ai.intro.lead": "Snap Studio の AI は OpenCode でも動くようになりました。無料モデルか、お好みのプロバイダーを使えます。",
+  "ai.intro.free": "OpenCode の無料モデル。アカウントも API キーも不要です。Snap Studio がワンクリックでインストールします。",
+  "ai.intro.providers": "ほかのプロバイダーも：OpenAI、Google、Mistral、OpenRouter など。アプリからサインインできます。",
+  "ai.intro.claude": "Claude はこれまでどおり Claude Code で使えます。",
+  "ai.intro.keep": "変更しない限り、設定と会話はそのまま残ります。",
+  "ai.intro.current": "現在の設定",
+  "ai.intro.change": "設定で変更"
 }

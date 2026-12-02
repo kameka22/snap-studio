@@ -12,6 +12,12 @@ assert.deepStrictEqual(ids(introsFor("welcome", list)), ["snappy", "next"]);
 // The notice: available and never seen.
 assert.deepStrictEqual(ids(introsFor("notice", list)), ["snappy"]);
 assert.deepStrictEqual(ids(introsFor("notice", [intro("a", true, true)])), []);
+// Only for those who had the app before: never in the assistant, in the
+// notice until seen.
+const upgrade = { ...intro("ai", true, false), welcome: false };
+assert.deepStrictEqual(ids(introsFor("welcome", [upgrade, ...list])), ["snappy", "next"]);
+assert.deepStrictEqual(ids(introsFor("notice", [upgrade, ...list])), ["ai", "snappy"]);
+assert.deepStrictEqual(ids(introsFor("notice", [{ ...upgrade, seen: () => true }])), []);
 // The preview: all of them.
 assert.deepStrictEqual(ids(introsFor("notice", list, { preview: true })), ["snappy", "analytics", "next"]);
 

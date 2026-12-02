@@ -21,13 +21,16 @@ const W = {
   /* The introductions shown, by id: applied when the assistant closes. */
   intros: new Set(),
 };
+/* The feature introductions the assistant shows: not those only for
+   whoever had the app before (intros.js). */
+const W_INTROS = INTROS.filter((i) => i.welcome !== false);
 /* Steps: 0 welcome, 1 models, 2 printer, 3 engine, 4 AI, then one per
    feature introduction, then ready. */
 const W_AI = 4;
 const W_INTRO = W_AI + 1;
-const W_STEPS = W_INTRO + INTROS.length + 1;
+const W_STEPS = W_INTRO + W_INTROS.length + 1;
 /* The introduction a step shows, if any. */
-const wIntroAt = (n) => (n >= W_INTRO && n < W_INTRO + INTROS.length ? INTROS[n - W_INTRO] : null);
+const wIntroAt = (n) => (n >= W_INTRO && n < W_INTRO + W_INTROS.length ? W_INTROS[n - W_INTRO] : null);
 const wIntroHost = (entry) => $("w-" + entry.id);
 const W_KEY = "snapstudio.welcome";
 const W_ORCA = "https://github.com/Snapmaker/OrcaSlicer/releases/latest";
@@ -44,7 +47,7 @@ function welcomeOpen() {
   W.dir = null;
   W.added = [];
   W.intros.clear();
-  for (const entry of INTROS) {
+  for (const entry of W_INTROS) {
     wIntroHost(entry).innerHTML = "";
     delete wIntroHost(entry).dataset.entered;
   }
@@ -112,7 +115,9 @@ function welcomeClose() {
   el.classList.add("closing");
   setTimeout(() => el.classList.add("hidden"), 260);
   // The introductions shown: their choices apply.
-  for (const entry of INTROS) if (W.intros.has(entry.id)) entry.apply(wIntroHost(entry));
+  for (const entry of W_INTROS) if (W.intros.has(entry.id)) entry.apply(wIntroHost(entry));
+  // What the assistant set up already: nothing to introduce later.
+  for (const entry of INTROS) if (entry.welcome === false) entry.done?.();
 }
 
 /* "Get Started": the app opens on what was just set up. */
@@ -288,7 +293,7 @@ async function wSummary() {
           : row(false, ai, esc(tr("welcome.sum.ai.todo")))
   );
   // The introductions shown, as chosen on their steps.
-  for (const entry of INTROS) {
+  for (const entry of W_INTROS) {
     if (!W.intros.has(entry.id) || !entry.summary) continue;
     const [ok, title, sub] = entry.summary(wIntroHost(entry));
     ul.insertAdjacentHTML("beforeend", row(ok, esc(title), esc(sub)));
@@ -304,7 +309,7 @@ async function wSummary() {
 /* Their steps (intros.js), before the last one, and a dot per step. */
 {
   const ready = $("w-track").lastElementChild;
-  for (const entry of INTROS) $("w-track").insertBefore(introSection(entry, "w"), ready);
+  for (const entry of W_INTROS) $("w-track").insertBefore(introSection(entry, "w"), ready);
   $("w-dots").innerHTML = "<i></i>".repeat(W_STEPS);
 }
 

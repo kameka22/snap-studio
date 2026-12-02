@@ -2939,5 +2939,13 @@
   "auth.oc.sub": "OpenCode guida l'accesso qui sotto: la pagina del fornitore si apre nel browser se esiste, altrimenti OpenCode chiede una chiave API.",
   "auth.oc.term": "OpenCode (frecce e Invio per scegliere):",
   "auth.oc.done": "OpenCode ha finito: Snap Studio verifica l'accesso.",
-  "ia.locked_opencode": "Questa conversazione richiede OpenCode connesso a {provider}: nel frattempo solo la cronologia (Impostazioni → IA)."
+  "ia.locked_opencode": "Questa conversazione richiede OpenCode connesso a {provider}: nel frattempo solo la cronologia (Impostazioni → IA).",
+  "ai.intro.title": "L'IA, ora gratuita e a tua scelta",
+  "ai.intro.lead": "L'IA di Snap Studio ora funziona anche tramite OpenCode: modelli gratuiti o il fornitore che preferisci.",
+  "ai.intro.free": "Modelli gratuiti con OpenCode, senza account né chiave API. Snap Studio lo installa con un clic.",
+  "ai.intro.providers": "Oppure un altro fornitore: OpenAI, Google, Mistral, OpenRouter e altri, collegato dall'app.",
+  "ai.intro.claude": "Claude resta disponibile con Claude Code, come prima.",
+  "ai.intro.keep": "La tua configurazione e le tue conversazioni restano come sono, a meno che tu non le cambi.",
+  "ai.intro.current": "Configurazione attuale",
+  "ai.intro.change": "Modifica nelle Impostazioni"
 }

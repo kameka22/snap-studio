@@ -28,6 +28,10 @@ with its packages for macOS, Windows and Linux. What comes next:
   to go, and the checklist of what this computer still needs. Anthropic
   (Claude) stays available as a provider, and those who already use Claude
   keep their setup unchanged. Snappy still uses Claude.
+- **What changed in the AI, said once after the update**: those who had
+  the app before see a short notice at the first launch of this version,
+  with their current setup kept as it is and a button to change it in
+  Settings → AI. A new install sets it up in the welcome assistant.
 
 ## [0.21.0] — 2026-12-01
 

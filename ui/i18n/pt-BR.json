@@ -2939,5 +2939,13 @@
   "auth.oc.sub": "O OpenCode guia o login abaixo: a página do provedor abre no navegador se houver; senão, o OpenCode pede uma chave de API.",
   "auth.oc.term": "OpenCode (setas e Enter para escolher):",
   "auth.oc.done": "O OpenCode terminou: o Snap Studio verifica o login.",
-  "ia.locked_opencode": "Esta conversa precisa do OpenCode conectado a {provider}: só o histórico, enquanto isso (Configurações → IA)."
+  "ia.locked_opencode": "Esta conversa precisa do OpenCode conectado a {provider}: só o histórico, enquanto isso (Configurações → IA).",
+  "ai.intro.title": "IA, agora grátis e à sua escolha",
+  "ai.intro.lead": "A IA do Snap Studio agora também funciona com o OpenCode: modelos gratuitos ou o provedor que você preferir.",
+  "ai.intro.free": "Modelos gratuitos com o OpenCode, sem conta nem chave de API. O Snap Studio o instala com um clique.",
+  "ai.intro.providers": "Ou outro provedor: OpenAI, Google, Mistral, OpenRouter e outros, conectado pelo aplicativo.",
+  "ai.intro.claude": "O Claude continua disponível pelo Claude Code, como antes.",
+  "ai.intro.keep": "Sua configuração e suas conversas continuam como estavam, a menos que você as altere.",
+  "ai.intro.current": "Configuração atual",
+  "ai.intro.change": "Alterar nos Ajustes"
 }

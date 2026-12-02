@@ -2854,5 +2854,13 @@
   "auth.oc.sub": "아래에서 OpenCode가 로그인을 안내합니다. 공급자 페이지가 있으면 브라우저에서 열리고, 없으면 API 키를 요청합니다.",
   "auth.oc.term": "OpenCode (화살표와 Enter로 선택):",
   "auth.oc.done": "OpenCode가 끝났습니다. Snap Studio가 로그인을 확인합니다.",
-  "ia.locked_opencode": "이 대화에는 {provider}에 로그인한 OpenCode가 필요합니다. 그때까지는 기록만 볼 수 있습니다(설정 → AI)."
+  "ia.locked_opencode": "이 대화에는 {provider}에 로그인한 OpenCode가 필요합니다. 그때까지는 기록만 볼 수 있습니다(설정 → AI).",
+  "ai.intro.title": "이제 무료로, 원하는 AI를",
+  "ai.intro.lead": "Snap Studio의 AI가 이제 OpenCode로도 작동합니다. 무료 모델이나 원하는 제공업체를 사용하세요.",
+  "ai.intro.free": "OpenCode의 무료 모델, 계정이나 API 키가 필요 없습니다. Snap Studio가 클릭 한 번으로 설치합니다.",
+  "ai.intro.providers": "또는 다른 제공업체: OpenAI, Google, Mistral, OpenRouter 등, 앱에서 로그인합니다.",
+  "ai.intro.claude": "Claude는 이전처럼 Claude Code로 계속 사용할 수 있습니다.",
+  "ai.intro.keep": "직접 바꾸지 않는 한 설정과 대화는 그대로 유지됩니다.",
+  "ai.intro.current": "현재 설정",
+  "ai.intro.change": "설정에서 변경"
 }
