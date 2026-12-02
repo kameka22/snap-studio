@@ -2940,6 +2940,7 @@
   "auth.oc.term": "OpenCode (Pfeiltasten und Eingabe zum Auswählen):",
   "auth.oc.done": "OpenCode ist fertig: Snap Studio prüft die Anmeldung.",
   "ia.locked_opencode": "Diese Unterhaltung braucht OpenCode mit Anmeldung bei {provider}: bis dahin nur ihr Verlauf (Einstellungen → KI).",
+  "ai.intro.kicker": "Neu",
   "ai.intro.title": "KI, jetzt kostenlos und nach Ihrer Wahl",
   "ai.intro.lead": "Die KI von Snap Studio läuft jetzt auch über OpenCode: kostenlose Modelle oder der Anbieter Ihrer Wahl.",
   "ai.intro.free": "Kostenlose Modelle mit OpenCode, ohne Konto und ohne API-Schlüssel. Snap Studio installiert es mit einem Klick.",

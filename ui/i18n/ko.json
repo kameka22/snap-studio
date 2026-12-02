@@ -2855,6 +2855,7 @@
   "auth.oc.term": "OpenCode (화살표와 Enter로 선택):",
   "auth.oc.done": "OpenCode가 끝났습니다. Snap Studio가 로그인을 확인합니다.",
   "ia.locked_opencode": "이 대화에는 {provider}에 로그인한 OpenCode가 필요합니다. 그때까지는 기록만 볼 수 있습니다(설정 → AI).",
+  "ai.intro.kicker": "새 기능",
   "ai.intro.title": "이제 무료로, 원하는 AI를",
   "ai.intro.lead": "Snap Studio의 AI가 이제 OpenCode로도 작동합니다. 무료 모델이나 원하는 제공업체를 사용하세요.",
   "ai.intro.free": "OpenCode의 무료 모델, 계정이나 API 키가 필요 없습니다. Snap Studio가 클릭 한 번으로 설치합니다.",

@@ -2855,6 +2855,7 @@
   "auth.oc.term": "OpenCode（矢印キーと Enter で選択）：",
   "auth.oc.done": "OpenCode が終了しました。Snap Studio がサインインを確認します。",
   "ia.locked_opencode": "この会話には {provider} にサインインした OpenCode が必要です。それまでは履歴のみです（設定 → AI）。",
+  "ai.intro.kicker": "新機能",
   "ai.intro.title": "AI が無料で、選べるように",
   "ai.intro.lead": "Snap Studio の AI は OpenCode でも動くようになりました。無料モデルか、お好みのプロバイダーを使えます。",
   "ai.intro.free": "OpenCode の無料モデル。アカウントも API キーも不要です。Snap Studio がワンクリックでインストールします。",

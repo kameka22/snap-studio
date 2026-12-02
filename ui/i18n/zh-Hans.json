@@ -2855,6 +2855,7 @@
   "auth.oc.term": "OpenCode（方向键和回车选择）：",
   "auth.oc.done": "OpenCode 已完成：Snap Studio 正在检查登录。",
   "ia.locked_opencode": "此对话需要已登录 {provider} 的 OpenCode：在此之前仅显示历史记录（设置 → AI）。",
+  "ai.intro.kicker": "新功能",
   "ai.intro.title": "AI：现在免费，由你选择",
   "ai.intro.lead": "Snap Studio 的 AI 现在也可以通过 OpenCode 运行：免费模型，或你喜欢的提供商。",
   "ai.intro.free": "OpenCode 的免费模型，无需账号或 API 密钥。Snap Studio 一键安装。",

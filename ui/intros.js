@@ -116,7 +116,7 @@ async function launchNotices() {
   if (NT.open) return;
   await (AN.status || anStatus());
   // The AI's provider as decided for this install, before it is shown.
-  if (typeof AIS !== "undefined") await AIS.init;
+  if (typeof AIS !== "undefined") await AIS.init.catch(() => {});
   NT.preview = await invoke("notices_preview").catch(() => false);
   NT.list = introsFor("notice", INTROS, { preview: NT.preview });
   if (!NT.list.length) return;
@@ -140,7 +140,8 @@ async function launchNotices() {
     modal.onkeydown = $("nt-ok").onclick = $("nt-back").onclick = null;
     closeSheet(modal);
     if (NT.preview) return;
-    NT.list.forEach((entry, i) => entry.apply(track.children[i]));
+    // Only the steps reached: the others come back at the next launch.
+    NT.list.slice(0, NT.at + 1).forEach((entry, i) => entry.apply(track.children[i]));
   };
   // Closed from a step (the AI's "Change in Settings"): as by its button.
   NT.close = done;
@@ -190,7 +191,7 @@ const AI_INTRO_ICONS = {
 function aiIntroBuild(host, { titleId = "" } = {}) {
   host.innerHTML = `
     <div class="w-badge">${AI_INTRO_ICONS.badge}</div>
-    <span class="snappy-kicker">${esc(tr("snappy.intro.kicker"))}</span>
+    <span class="snappy-kicker">${esc(tr("ai.intro.kicker"))}</span>
     <h1${titleId ? ` id="${titleId}"` : ""}>${esc(tr("ai.intro.title"))}</h1>
     <p class="w-lead">${esc(tr("ai.intro.lead"))}</p>
     <ul class="w-features">${["free", "providers", "claude", "keep"].map((k) => `<li>${AI_INTRO_ICONS[k]}<span>${esc(tr("ai.intro." + k))}</span></li>`).join("")}</ul>
