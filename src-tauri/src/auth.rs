@@ -474,6 +474,15 @@ fn strip_ansi(s: &str) -> String {
 /// The sign-in commands the app runs in its terminal: a new login of this
 /// Mac, or a token for the sandbox.
 pub fn term_argv(kind: &str) -> Result<Vec<String>> {
+    // `opencode:<provider>`: OpenCode's own sign-in for that provider — its
+    // browser sign-in (OAuth) where the provider has one, else its key.
+    if let Some(provider) = kind.strip_prefix("opencode:") {
+        if provider.is_empty() || !provider.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+            return Err(anyhow!("unknown provider: {provider}"));
+        }
+        let opencode = crate::opencode::program().ok_or_else(|| anyhow!(crate::t!("err.no_opencode")))?;
+        return Ok(vec![opencode.to_string_lossy().to_string(), "auth".into(), "login".into(), "--provider".into(), provider.into()]);
+    }
     let tools = Tools::detect();
     let claude = tools.claude.ok_or_else(|| anyhow!(crate::t!("err.no_claude")))?.to_string_lossy().to_string();
     match kind {
@@ -512,6 +521,17 @@ mod tests {
     use serde_json::json;
 
     const TOKEN: &str = "sk-ant-oat01-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcdefghijklmnopqrstuvwxyz";
+
+    #[test]
+    fn an_opencode_sign_in_names_a_plain_provider() {
+        assert!(term_argv("opencode:").is_err());
+        assert!(term_argv("opencode:openai; rm -rf ~").is_err());
+        assert!(term_argv("opencode:../x y").is_err());
+        if crate::opencode::program().is_some() {
+            let argv = term_argv("opencode:github-copilot").unwrap();
+            assert_eq!(&argv[1..], ["auth", "login", "--provider", "github-copilot"]);
+        }
+    }
 
     #[test]
     fn tokens_are_recognized() {
