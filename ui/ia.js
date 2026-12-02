@@ -83,6 +83,9 @@ async function iaRefresh() {
 /* Why a conversation is only read: its mode is not ready (anymore), or not
    chosen. A container conversation keeps yolobox, whichever sandbox new
    ones use. */
+/* Conversations run by OpenCode (every provider but Anthropic): no
+   terminal of their own, only the chat. */
+const iaOnOpenCode = (c) => c?.agent?.backend === "opencode";
 const iaLockFor = (c) => (AIS.report && !aiEngineReady(c.engine) ? iaLockReason(c) : null);
 
 /* New checks, or a new choice in Settings. */
@@ -277,7 +280,7 @@ function iaRender() {
   $("ia-engine-tag").classList.toggle("hidden", detail);
   $("ia-new").classList.toggle("hidden", detail);
   $("ia-dacts").classList.toggle("hidden", !detail);
-  $("ia-views").classList.toggle("hidden", !detail);
+  $("ia-views").classList.toggle("hidden", !detail || iaOnOpenCode(IA.list.find((x) => x.id === IA.open)));
   $("ia-back").classList.toggle("hidden", !detail);
   if (!detail) $("ia-engine-tag").textContent = iaEngineLabel();
   iaApplyAi();
@@ -1139,7 +1142,8 @@ async function iaOpen(id) {
   IA.open = id;
   // A conversation whose mode is not ready (anymore) is only read.
   IA.locked = iaLockFor(c);
-  if (IA.locked) IA.view = "chat";
+  // Chat only when locked or on OpenCode; otherwise the view last chosen.
+  IA.view = IA.locked || iaOnOpenCode(c) ? "chat" : iaLs("snapstudio.iaview") === "term" ? "term" : "chat";
   iaRender();
   $("ia-left").dataset.mode = IA.view;
   document.querySelectorAll("#ia-views [data-iaview]").forEach((b) => b.classList.toggle("on", b.dataset.iaview === IA.view));

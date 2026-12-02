@@ -236,17 +236,21 @@ function chatNote(text, kind = "") {
 /* Claude could not sign in: say so with a way out, and open the account
    window at once. The turn ends by itself (the backend interrupts it). */
 function chatAuthFailed() {
-  const engine = IA.list.find((x) => x.id === CHAT.id)?.engine || "local";
-  const note = chatDiv("chat-note error", tr("chat.auth_failed"));
+  const c = IA.list.find((x) => x.id === CHAT.id);
+  const engine = c?.engine || "local";
+  // OpenCode: its provider's sign-in lives in Settings.
+  const opencode = iaOnOpenCode(c);
+  const fix = opencode ? () => aiOpenSettings() : () => authOpen({ engine });
+  const note = chatDiv("chat-note error", tr(opencode ? "chat.opencode_auth_failed" : "chat.auth_failed"));
   const btn = document.createElement("button");
   btn.className = "btn small chat-note-btn";
   btn.textContent = tr("chat.auth_fix");
-  btn.addEventListener("click", () => authOpen({ engine }));
+  btn.addEventListener("click", fix);
   note.appendChild(btn);
   chatClearEmpty();
   chatAdd(note);
   chatMoveWorkingDown();
-  authOpen({ engine });
+  if (!opencode) fix();
 }
 
 /* A permission Claude asks for. `live`: answerable now. */
@@ -532,7 +536,7 @@ function chatHandle(ev, live) {
       break;
     case "exited":
       if (CHAT.busy.has(CHAT.id)) {
-        chatNote(tr("chat.exited"), "muted");
+        chatNote(tr(iaOnOpenCode(CHAT.conv) ? "chat.opencode_exited" : "chat.exited"), "muted");
         // What the process said on stderr: the reason, when it failed to start.
         if (ev.stderr) chatNote(String(ev.stderr), "muted pre");
         // A sandbox that could not start, in words (chat.rs).
@@ -576,7 +580,42 @@ const CHAT_MODELS = [
 ];
 const chatModelName = (id) => CHAT_MODELS.find(([m]) => id && id.startsWith(m.replace(/-\d{8}$/, "")))?.[1] || id || "";
 
+/* OpenCode's models ("provider/model"): the free ones and those of the
+   providers signed in, asked once. */
+let chatOcModels = null;
+function chatOpenCodeModels() {
+  chatOcModels ||= invoke("ia_opencode_models").catch((e) => {
+    chatOcModels = null;
+    console.warn("OpenCode models:", e);
+    return [];
+  });
+  return chatOcModels;
+}
+
+async function chatModelFillOpenCode(c) {
+  const sel = $("chat-model");
+  const current = `${c.agent.provider}/${c.agent.model}`;
+  const fill = (models) => {
+    const all = models.includes(current) ? models : [current, ...models];
+    const byProvider = new Map();
+    for (const m of all) {
+      const [p, ...rest] = m.split("/");
+      if (!byProvider.has(p)) byProvider.set(p, []);
+      byProvider.get(p).push([m, rest.join("/")]);
+    }
+    sel.innerHTML = [...byProvider]
+      .map(([p, ms]) => `<optgroup label="${esc(p)}">${ms.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")}</optgroup>`)
+      .join("");
+    sel.value = current;
+  };
+  fill([]);
+  const models = await chatOpenCodeModels();
+  // Still the same conversation once the list arrives.
+  if (CHAT.conv === c) fill(models);
+}
+
 function chatModelFill(c) {
+  if (iaOnOpenCode(c)) return chatModelFillOpenCode(c);
   const sel = $("chat-model");
   sel.innerHTML = [["", tr("chat.model.default")], ...CHAT_MODELS].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join("");
   sel.value = CHAT_MODELS.some(([m]) => m === c.model) ? c.model : "";
@@ -585,9 +624,14 @@ function chatModelFill(c) {
 $("chat-model").addEventListener("change", (e) => {
   if (!CHAT.id) return;
   const model = e.target.value || null;
-  if (CHAT.conv) CHAT.conv.model = model;
+  const opencode = iaOnOpenCode(CHAT.conv);
+  if (opencode && model) {
+    const [provider, ...rest] = model.split("/");
+    CHAT.conv.agent = { ...CHAT.conv.agent, provider, model: rest.join("/") };
+  } else if (CHAT.conv) CHAT.conv.model = model;
+  const name = opencode ? model : model ? chatModelName(model) : tr("chat.model.default");
   invoke("ia_chat_model", { id: CHAT.id, model })
-    .then(() => toast(tr("chat.model.changed", { model: model ? chatModelName(model) : tr("chat.model.default") })))
+    .then(() => toast(tr("chat.model.changed", { model: name })))
     .catch((err) => toast(String(err), true));
 });
 

@@ -4313,6 +4313,7 @@ dependencies = [
  "anyhow",
  "axum",
  "dirs 7.0.0",
+ "flate2",
  "futures-util",
  "gtk",
  "hyper",

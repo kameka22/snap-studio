@@ -42,6 +42,7 @@ use tauri::Emitter;
 pub enum ConversationAgent {
     #[default]
     Claude,
+    #[serde(rename = "opencode")]
     OpenCode {
         provider: String,
         model: String,
@@ -989,6 +990,7 @@ mod tests {
             session_id: Some("session-123".into()),
         };
         let stored = serde_json::to_value(&conversation).unwrap();
+        assert_eq!(stored["agent"]["backend"], "opencode");
         let recovered: super::Conversation = serde_json::from_value(stored).unwrap();
         assert!(matches!(
             recovered.agent,

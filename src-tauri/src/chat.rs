@@ -21,7 +21,7 @@
 //! Copyright (c) 2026 simscorpbs): permission answers, history filtering.
 
 use crate::claude_pty::{self, Launch};
-use crate::ia::Conversation;
+use crate::ia::{Conversation, ConversationAgent};
 use crate::ia_attach::StagedModel;
 use crate::pty::Tools;
 use anyhow::{anyhow, Result};
@@ -570,6 +570,7 @@ fn restarts() -> &'static Mutex<HashSet<String>> {
 fn close_later(id: &str) {
     // Closing from now on: a message sent right after starts a new Claude.
     claude_pty::retire(id);
+    crate::opencode::retire(id);
     let id = id.to_string();
     std::thread::spawn(move || close(&id));
 }
@@ -656,7 +657,7 @@ fn app_screen(app: &AppHandle, id: &str) -> claude_pty::Screen {
 }
 
 pub fn is_open(id: &str) -> bool {
-    claude_pty::is_open(id)
+    claude_pty::is_open(id) || crate::opencode::is_open(id)
 }
 
 /// Sends a message: typed into the waiting CLI, or — no Claude running —
@@ -696,7 +697,12 @@ pub fn send(app: &AppHandle, c: &Conversation, text: &str, images: &[Attachment]
     let (logged, names) = save_attachments(&ws, text, images, &staged);
     saved.extend(names.iter().cloned());
     let prompt = prompt_of(text, &staged, &names);
-    let sent = if claude_pty::is_open(&c.id) { claude_pty::inject_prompt(&c.id, &prompt) } else { start(app, c, prompt) };
+    let sent = match &c.agent {
+        ConversationAgent::OpenCode { .. } if crate::opencode::is_open(&c.id) => crate::opencode::prompt(&c.id, &prompt),
+        ConversationAgent::OpenCode { .. } => start_opencode(app, c, prompt),
+        ConversationAgent::Claude if claude_pty::is_open(&c.id) => claude_pty::inject_prompt(&c.id, &prompt),
+        ConversationAgent::Claude => start(app, c, prompt),
+    };
     if let Err(e) = sent {
         undo(&staged, &saved);
         return Err(e);
@@ -722,8 +728,46 @@ fn start(app: &AppHandle, c: &Conversation, prompt: String) -> Result<()> {
     Ok(())
 }
 
+/// Starts the conversation's OpenCode with its first message: its ACP
+/// session loaded again when it has one, else a new one, kept.
+fn start_opencode(app: &AppHandle, c: &Conversation, prompt: String) -> Result<()> {
+    let ConversationAgent::OpenCode { provider, model, session_id } = &c.agent else {
+        return Err(anyhow!("not an OpenCode conversation"));
+    };
+    let program = crate::opencode::program().ok_or_else(|| anyhow!(crate::t!("err.no_opencode")))?;
+    crate::ia::refresh_workspace(&c.id);
+    let spec = crate::opencode::Spec {
+        key: c.id.clone(),
+        program,
+        cwd: crate::ia::workspace(&c.id),
+        session_id: session_id.clone(),
+        model: format!("{provider}/{model}"),
+    };
+    let id = c.id.clone();
+    let keep = Box::new(move |sid: &str| {
+        // Read again: the conversation may have changed since it started.
+        if let Ok(mut c) = crate::ia::get(&id) {
+            if let ConversationAgent::OpenCode { session_id, .. } = &mut c.agent {
+                *session_id = Some(sid.to_string());
+                if let Err(e) = crate::ia::save(&c) {
+                    eprintln!("[chat] OpenCode session not kept: {e}");
+                }
+            }
+        }
+    });
+    // Only on this computer for now: OpenCode's own rules ask before
+    // commands and the web.
+    crate::opencode::start(spec, prompt, app_listener(app, &c.id, false), keep)?;
+    let _ = crate::ia::watch_start(app.clone(), &c.id);
+    crate::ia::mark_started(&c.id);
+    Ok(())
+}
+
 /// Interrupts the current turn; the CLI stays for the next message.
 pub fn stop(id: &str) -> Result<()> {
+    if crate::opencode::is_open(id) {
+        return crate::opencode::cancel(id);
+    }
     if !claude_pty::is_open(id) {
         return Ok(());
     }
@@ -733,6 +777,16 @@ pub fn stop(id: &str) -> Result<()> {
 /// Answers a permission request or a question, and logs the answer for the
 /// history.
 pub fn answer(id: &str, request_id: &str, allow: bool, always: bool, input: Option<Value>) -> Result<()> {
+    if crate::opencode::is_open(id) {
+        crate::opencode::answer(id, request_id, allow, always)?;
+        log_append(
+            &crate::ia::workspace(id),
+            &[
+                json!({ "type": "permission_answer", "request_id": request_id, "allow": allow, "always": allow && always, "answers": Value::Null }),
+            ],
+        );
+        return Ok(());
+    }
     let request = claude_pty::request(id, request_id).ok_or_else(|| anyhow!(crate::t!("err.request_gone")))?;
     let sandbox = crate::ia::get(id).is_ok_and(|c| c.engine == "sandbox");
     let d = decision(&request, allow, always, input.as_ref(), sandbox);
@@ -758,16 +812,31 @@ pub fn resize(id: &str, cols: u16, rows: u16) -> Result<()> {
 /// Switches the conversation's model, kept for its next starts. A running
 /// CLI is closed so the next message resumes with it — at once when idle,
 /// once its turn ends otherwise. `None`: back to the account's default.
+///
+/// An OpenCode conversation takes `provider/model`, kept in its agent; its
+/// session goes on with the new model.
 pub fn set_model(id: &str, model: Option<&str>) -> Result<()> {
-    if let Some(m) = model {
-        if !MODELS.contains(&m) {
-            return Err(anyhow!("unknown model: {m}"));
+    let mut c = crate::ia::get(id)?;
+    match &mut c.agent {
+        ConversationAgent::OpenCode { provider, model: current, .. } => {
+            let (p, m) = model
+                .and_then(|m| m.split_once('/'))
+                .filter(|(p, m)| !p.is_empty() && !m.is_empty())
+                .ok_or_else(|| anyhow!("unknown model: {}", model.unwrap_or_default()))?;
+            *provider = p.to_string();
+            *current = m.to_string();
+        }
+        ConversationAgent::Claude => {
+            if let Some(m) = model {
+                if !MODELS.contains(&m) {
+                    return Err(anyhow!("unknown model: {m}"));
+                }
+            }
+            c.model = model.map(String::from);
         }
     }
-    let mut c = crate::ia::get(id)?;
-    c.model = model.map(String::from);
     crate::ia::save(&c)?;
-    if claude_pty::is_busy(id) {
+    if claude_pty::is_busy(id) || crate::opencode::is_busy(id) {
         restarts().lock().unwrap().insert(id.to_string());
     } else if claude_pty::is_open(id) {
         close(id);
@@ -788,11 +857,13 @@ pub fn note(id: &str, event: Value) {
 pub fn close(id: &str) {
     crate::ia::watch_stop(id);
     claude_pty::close(id);
+    crate::opencode::close(id);
 }
 
 /// Ends every conversation's Claude — when the app closes.
 pub fn close_all() {
     claude_pty::close_all();
+    crate::opencode::close_all();
 }
 
 #[cfg(test)]

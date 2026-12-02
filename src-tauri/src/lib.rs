@@ -22,6 +22,8 @@ mod mesh;
 mod migrate;
 mod mixcolor;
 mod model3mf;
+mod opencode;
+mod opencode_install;
 mod orient;
 mod paint;
 mod plate;
@@ -434,6 +436,23 @@ async fn engine_install(app: tauri::AppHandle) -> Result<engine::Status, String>
 #[tauri::command]
 fn engine_cancel() {
     engine::cancel();
+}
+
+/// OpenCode as installed by the app: version, installed or not, size.
+#[tauri::command]
+fn ai_opencode_status() -> opencode_install::Status {
+    opencode_install::status()
+}
+
+/// Downloads and installs OpenCode; progress through `opencode-progress`.
+#[tauri::command]
+async fn ai_opencode_install(app: tauri::AppHandle) -> Result<opencode_install::Status, String> {
+    opencode_install::install(app).await.map_err(ui_err)
+}
+
+#[tauri::command]
+fn ai_opencode_cancel() {
+    opencode_install::cancel();
 }
 
 #[tauri::command]
@@ -1622,6 +1641,12 @@ async fn ia_chat_model(id: String, model: Option<String>) -> Result<(), String> 
     off_main(move || chat::set_model(&id, model.as_deref()).map_err(ui_err)).await
 }
 
+/// The models an OpenCode conversation may choose (`provider/model`).
+#[tauri::command]
+async fn ia_opencode_models() -> Result<Vec<String>, String> {
+    off_main(|| opencode::models().map_err(ui_err)).await
+}
+
 /// What the conversation's terminal showed so far (base64), for its
 /// Terminal tab; the rest arrives as `ia-screen` events.
 #[tauri::command]
@@ -2367,6 +2392,10 @@ pub fn run() {
             ia_chat_stop,
             ia_chat_answer,
             ia_chat_model,
+            ia_opencode_models,
+            ai_opencode_status,
+            ai_opencode_install,
+            ai_opencode_cancel,
             ia_chat_running,
             ia_chat_close,
             ia_term_screen,
