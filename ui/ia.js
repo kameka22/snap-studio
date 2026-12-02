@@ -297,6 +297,9 @@ function iaRender() {
   iaRenderList();
 }
 
+/* A card's delete button: a bin, as the conversation's own. */
+const IA_TRASH_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z"/></svg>';
+
 function iaCard(c) {
   // A created object has nothing to show before Claude's first export.
   const thumb = c.version
@@ -312,7 +315,7 @@ function iaCard(c) {
       <div class="ia-meta"><span title="${esc(when)}">${esc(fmtAgo(c.updated_at))}</span> · ${c.version ? `v${c.version}` : esc(tr("ia.draft"))} · ${esc(iaEngineName(c))}${pin}</div>
       ${iaBadge(c)}
     </div>
-    <button class="ia-del" data-act="ask" data-id="${esc(c.id)}" title="${esc(tr("common.delete"))}" aria-label="${esc(tr("common.delete"))}">✕</button>
+    <button class="ia-del" data-act="ask" data-id="${esc(c.id)}" title="${esc(tr("common.delete"))}" aria-label="${esc(tr("common.delete"))}">${IA_TRASH_GLYPH}</button>
   </article>`;
 }
 

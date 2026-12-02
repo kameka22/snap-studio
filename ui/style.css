@@ -1965,25 +1965,32 @@ body.no-toolbar .toolbar { display: none; }
 }
 .ia-sub { font-size: 12px; color: var(--text-secondary); }
 .ia-meta { font-size: 11px; color: var(--text-tertiary); }
+/* A card's delete button: a red bin, centred on the card's right, shown
+   with the pointer over it (or the card selected, or reached by keyboard);
+   solid red on hover. */
 .ia-del {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 22px;
-  height: 22px;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 50%;
-  background: var(--control-bg-hover);
+  border-radius: var(--radius-control);
+  background: var(--danger-soft);
   color: var(--danger);
-  font-size: 10px;
+  cursor: default;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
 .ia-card:hover .ia-del, .ia-card.sel .ia-del, .ia-card:focus-within .ia-del { opacity: 1; }
-.ia-del:hover { background: var(--danger-soft); color: var(--danger); }
+.ia-del svg { width: 15px; height: 15px; fill: currentColor; }
+.ia-del:hover { background: var(--danger); color: #fff; }
+.ia-del:active { transform: translateY(-50%) scale(0.92); }
+.ia-del:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
 .ia-empty {
   flex: 1;
   display: flex;
@@ -4849,9 +4856,9 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 }
 .ia-group:first-child { margin-top: 0; }
 .ia-card.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.ia-body { flex: 1; }
-.ia-body h3 { padding-right: 26px; }
-.ia-body h3.editing { overflow: visible; padding-right: 34px; }
+/* Room on the right for the delete button, beside every line. */
+.ia-body { flex: 1; padding-right: 34px; }
+.ia-body h3.editing { overflow: visible; padding-right: 6px; }
 .ia-rename {
   font: inherit;
   font-size: 14px;
