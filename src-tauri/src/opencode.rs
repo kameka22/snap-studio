@@ -696,7 +696,8 @@ pub fn cancel(key: &str) -> Result<()> {
     sess.write(&json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": sid } }))
 }
 
-/// The permission request waiting under `id`, as OpenCode sent it.
+/// The permission request waiting under `id`, as OpenCode sent it (tests).
+#[cfg(test)]
 pub fn request(key: &str, id: &str) -> Option<Value> {
     session(key)?.requests.lock().unwrap().get(id).map(|(_, p)| p.clone())
 }
