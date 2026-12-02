@@ -626,6 +626,8 @@ function chatModelFill(c) {
   sel.value = CHAT_MODELS.some(([m]) => m === c.model) ? c.model : "";
 }
 
+// A button opening the search picker, as the language pickers.
+choiceSelect("chat-model", { pills: 0, pill: true, name: () => tr("chat.model.title"), search: () => tr("ai.model.search") });
 $("chat-model").addEventListener("change", (e) => {
   if (!CHAT.id) return;
   const model = e.target.value || null;

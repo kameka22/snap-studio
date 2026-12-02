@@ -359,7 +359,7 @@ $("w-ai-more").addEventListener("click", () => {
   // Applied at once: the checks below follow the choice.
   if (open) {
     W.ai.panel = aiProviderPanel(panel, { onChange: aiApplyProvider });
-    panel.querySelector("select").focus();
+    panel.querySelector(".seg-btn.on")?.focus();
   }
   wAiRender();
 });

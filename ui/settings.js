@@ -113,7 +113,6 @@ function setAiRender() {
   const provider = aiProvider();
   $("set-ai-provider").textContent = aiProviderLabel();
   const ready = setAiReady();
-  $("set-ai-state").classList.toggle("hidden", off || ready === null);
   $("set-ai-state").className = `ais-tag ${ready ? "ok" : "bad"}${off || ready === null ? " hidden" : ""}`;
   $("set-ai-state").textContent = tr(ready ? "ais.tag.ready" : "ais.tag.blocked");
   setAiConnRender(off ? "off" : provider);
@@ -190,9 +189,9 @@ function setAiCompRender(ready, off) {
   aiRenderChecks($("set-ai-checks"), aiChoice());
   $("set-ai-comp").classList.toggle("hidden", off);
   if (off) return;
-  const r = AIS.report;
-  const todo = r ? $("set-ai-checks").querySelectorAll(".ais-row.ais-bad, .ais-row.ais-todo").length : 0;
-  $("set-ai-comp-sub").textContent = !r ? tr("ais.checking") : ready ? tr("settings.ai.comp.ok") : tr("ais.head.todo", { n: Math.max(todo, 1) });
+  const checking = !AIS.report || AIS.pending;
+  const todo = Number($("set-ai-checks").dataset.todo) || 0;
+  $("set-ai-comp-sub").textContent = checking ? tr("ais.checking") : ready ? tr("settings.ai.comp.ok") : tr("ais.head.todo", { n: Math.max(todo, 1) });
   if (ready !== setAiCompWas) $("set-ai-comp").open = ready === false;
   setAiCompWas = ready;
 }
@@ -210,8 +209,9 @@ function setAiModelRender(off) {
     : `<option value="">—</option>`;
   sel.value = choices.some(([v]) => v === current) ? current : choices[0]?.[0] || "";
   sel.disabled = !choices.length;
-  $("set-ai-model-sub").textContent = tr(choices.length ? "settings.ai.model.sub" : "settings.ai.model.none");
+  $("set-ai-model-sub").textContent = tr(!choices.length ? "settings.ai.model.none" : aiViaOpenCode(provider) ? "settings.ai.model.sub.opencode" : "settings.ai.model.sub");
 }
+choiceSelect("set-ai-model", { name: () => tr("settings.ai.model.k"), search: () => tr("ai.model.search") });
 $("set-ai-model").addEventListener("change", (e) => {
   aiSetDefaultModel(e.target.value);
   toast(tr("settings.ai.model.changed", { model: e.target.selectedOptions[0]?.textContent || "" }));
@@ -224,7 +224,7 @@ function setAiPanelShow(on) {
   const updateApply = (v) => ($("set-ai-apply").disabled = !v);
   setAiPanel = aiProviderPanel($("set-ai-panel-box"), { onChange: updateApply, onInput: updateApply });
   $("set-ai-apply").disabled = !setAiPanel.value();
-  $("set-ai-panel-box").querySelector("select").focus();
+  $("set-ai-panel-box").querySelector(".seg-btn.on")?.focus();
 }
 $("set-ai-change").addEventListener("click", () => setAiPanelShow($("set-ai-panel").classList.contains("hidden")));
 $("set-ai-apply").addEventListener("click", () => {

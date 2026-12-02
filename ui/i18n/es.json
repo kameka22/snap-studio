@@ -2899,6 +2899,8 @@
   "settings.ai.model": "Modelo predeterminado",
   "settings.ai.model.k": "Conversaciones nuevas",
   "settings.ai.model.sub": "Lo usa cada conversación nueva, en Crear y en Snappy. Cada conversación puede cambiar el suyo.",
+  "ai.model.search": "Buscar un modelo",
+  "settings.ai.model.sub.opencode": "Lo usa cada conversación nueva en Crear. Snappy sigue con Claude por ahora. Cada conversación puede cambiar el suyo.",
   "settings.ai.model.none": "Inicia sesión en el proveedor para ver sus modelos.",
   "settings.ai.model.changed": "Modelo predeterminado: {model}",
   "settings.ai.account": "Cuenta de {provider}",

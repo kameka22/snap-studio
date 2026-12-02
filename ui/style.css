@@ -2234,6 +2234,7 @@ body.no-toolbar .toolbar { display: none; }
 .ia-seg button { font: inherit; font-size: 12px; padding: 4px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); cursor: pointer; }
 .ia-seg button.on { background: var(--control-bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
 .ia-seg:has(select) { background: none; padding: 0; }
+.ia-seg .choice-btn { border: 1px solid var(--control-border); background: var(--control-bg); color: var(--text); padding: 3px 10px; }
 .ia-seg button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* ---------- conversation: bar, terminal ---------- */
@@ -4840,6 +4841,13 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* Model of the conversation, beside the paperclip: a quiet pill. */
 .chat-model { flex: none; align-self: center; max-width: 120px; height: 26px; padding: 0 22px 0 9px; border-radius: 999px; border: 1px solid var(--separator); background-color: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .chat-model:hover { color: var(--text); border-color: var(--control-border); }
+.choice-for { display: inline-flex; min-width: 0; }
+.choice-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 240px; }
+.choice-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-btn .sw-caret { color: var(--text-tertiary); font-size: 10px; }
+.choice-btn.pill { height: 26px; max-width: 180px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--separator); background: transparent; color: var(--text-secondary); font-size: 12px; }
+.choice-btn.pill:hover { color: var(--text); border-color: var(--control-border); }
+.choice-for:has(.pill) { flex: none; align-self: center; }
 
 /* Camera controls, as on a video player: shown on hover, the enlarge
    button on the right (a double-click still works). */

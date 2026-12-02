@@ -2854,6 +2854,8 @@
   "settings.ai.model": "Default Model",
   "settings.ai.model.k": "New conversations",
   "settings.ai.model.sub": "Used by every new conversation, in Create and by Snappy. Each conversation can change its own.",
+  "ai.model.search": "Search models",
+  "settings.ai.model.sub.opencode": "Used by every new conversation in Create. Snappy stays on Claude for now. Each conversation can change its own.",
   "settings.ai.model.none": "Sign in to the provider to see its models.",
   "settings.ai.model.changed": "Default model: {model}",
   "settings.ai.account": "{provider} account",

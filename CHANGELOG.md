@@ -13,7 +13,7 @@ with its packages for macOS, Windows and Linux. What comes next:
 
 ### Added
 - Add your own model library websites to Explore (#117).
-- **Design with AI for free, with no key** (#120): Créer now runs on
+- **Design with AI for free, with no key** (#120): Create now runs on
   OpenCode's free models by default. Snap Studio installs OpenCode itself, in
   one click, on macOS, Windows and Linux, for its own use only.
 - **Other AI providers**: OpenAI, or any provider OpenCode supports, under
@@ -37,8 +37,15 @@ with its packages for macOS, Windows and Linux. What comes next:
   OpenCode, none for the free mode) and what it needs, folded while all is
   ready. A default model, taken from the provider's own, starts every new
   conversation; each conversation can still change its own. Claude's
-  location and sandbox only show with Anthropic.
-- **Each conversation says who answers it**: a badge in Créer's list
+  location and sandbox only show with Anthropic. With Claude, Snappy answers
+  with that default model too: the model chosen for Snappy before becomes
+  the default when none was chosen in Create, otherwise Create's last choice
+  becomes Snappy's.
+- **Choosing a model, the language pickers' way**: a few side by side, more
+  behind a button opening a list with search, in Settings, a new
+  conversation and the chat. The provider is chosen among cards that say
+  what each one means.
+- **Each conversation says who answers it**: a badge in Create's list
   (Claude, OpenAI, OpenCode…). A conversation keeps the provider it was
   started with.
 

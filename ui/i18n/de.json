@@ -2899,6 +2899,8 @@
   "settings.ai.model": "Standardmodell",
   "settings.ai.model.k": "Neue Unterhaltungen",
   "settings.ai.model.sub": "Für jede neue Unterhaltung, in Erstellen und von Snappy. Jede Unterhaltung kann ihr eigenes ändern.",
+  "ai.model.search": "Modell suchen",
+  "settings.ai.model.sub.opencode": "Für jede neue Unterhaltung in Erstellen. Snappy bleibt vorerst bei Claude. Jede Unterhaltung kann ihr eigenes ändern.",
   "settings.ai.model.none": "Melden Sie sich beim Anbieter an, um seine Modelle zu sehen.",
   "settings.ai.model.changed": "Standardmodell: {model}",
   "settings.ai.account": "{provider}-Konto",

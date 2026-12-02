@@ -2814,6 +2814,8 @@
   "settings.ai.model": "デフォルトのモデル",
   "settings.ai.model.k": "新しい会話",
   "settings.ai.model.sub": "「作成」とSnappyのすべての新しい会話で使われます。会話ごとに変更できます。",
+  "ai.model.search": "モデルを検索",
+  "settings.ai.model.sub.opencode": "「作成」の新しい会話で使われます。Snappy は当面 Claude のままです。会話ごとに変更できます。",
   "settings.ai.model.none": "モデルを表示するにはプロバイダにサインインしてください。",
   "settings.ai.model.changed": "デフォルトのモデル：{model}",
   "settings.ai.account": "{provider}アカウント",

@@ -2814,6 +2814,8 @@
   "settings.ai.model": "默认模型",
   "settings.ai.model.k": "新对话",
   "settings.ai.model.sub": "“创建”和 Snappy 的每个新对话都会使用。每个对话都可以单独更改。",
+  "ai.model.search": "搜索模型",
+  "settings.ai.model.sub.opencode": "用于“创建”中的每个新对话。Snappy 暂时仍使用 Claude。每个对话都可以更改。",
   "settings.ai.model.none": "登录提供商后即可查看其模型。",
   "settings.ai.model.changed": "默认模型：{model}",
   "settings.ai.account": "{provider} 账户",

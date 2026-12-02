@@ -56,6 +56,8 @@ function aiSetProvider(provider) {
   save();
   (AIS.pending || Promise.resolve()).then(() => aiCheck(true));
   window.dispatchEvent(new Event("aichange"));
+  // Back on Claude: Snappy takes the default model again.
+  aiSnappyModelSync();
 }
 
 /* What the Sandbox choice uses, in words (welcome, Settings). */
@@ -168,7 +170,7 @@ async function aiSnappyModelSync() {
   if (aiUsesOpenCode()) return;
   const has = await invoke("snappy_model").catch(() => undefined);
   if (has === undefined) return;
-  if (aiLs(AI_MODEL_KEY) === null && has) {
+  if (aiLs(AI_MODEL_KEY) === null && has && typeof CHAT_MODELS !== "undefined" && CHAT_MODELS.some(([m]) => m === has)) {
     try {
       localStorage.setItem(AI_MODEL_KEY, has);
     } catch {}
@@ -453,6 +455,7 @@ function aiRenderChecks(box, choice = aiChoice()) {
   const ready = viaOpenCode ? (aiOpenCodeReady() ? ["local"] : []) : wanted.filter((m) => r.ready[m]);
   const rows = viaOpenCode ? aisRowsOpenCode(r) : aisRows(r, choice);
   const todo = rows.filter((x) => x.state !== "ok" && x.state !== "info").length;
+  box.dataset.todo = todo;
   const head = ready.length
     ? tr("ais.head.ready", { modes: ready.map((m) => tr("ais.mode." + m)).join(" · ") })
     : tr("ais.head.todo", { n: todo });
@@ -556,14 +559,14 @@ const AI_OTHER_PROVIDERS = ["google", "openrouter", "mistral", "groq", "deepseek
    chosen ("off" for no AI), null while "Other provider" names none. */
 function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) {
   box.innerHTML = `<div class="group ai-prov">
-    <label class="grow-row"><span class="k"><span>${esc(tr("ai.prov.label"))}</span><span class="sub" data-r="help"></span></span>
+    <div class="grow-row stack"><span class="k"><span>${esc(tr("ai.prov.label"))}</span></span>
       <select data-r="provider">
         <option value="opencode">${esc(tr("ai.prov.free"))}</option>
         <option value="openai">OpenAI</option>
         <option value="anthropic">${esc(tr("ai.prov.anthropic"))}</option>
         <option value="other">${esc(tr("ai.prov.other"))}</option>
         <option value="off">${esc(tr("ai.prov.off"))}</option>
-      </select></label>
+      </select></div>
     <label class="grow-row" data-r="other-row"><span class="k"><span>${esc(tr("ai.prov.other_id"))}</span><span class="sub">${esc(tr("ai.prov.other_id.sub"))}</span></span>
       <input class="field" data-r="other" list="ai-prov-list-${box.id}" autocomplete="off" spellcheck="false" placeholder="openrouter" />
       <datalist id="ai-prov-list-${box.id}">${AI_OTHER_PROVIDERS.map((p) => `<option value="${p}">${esc(aiProviderName(p))}</option>`).join("")}</datalist></label>
@@ -575,6 +578,12 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
   </div>`;
   const q = (r) => box.querySelector(`[data-r="${r}"]`);
   const sel = q("provider"), other = q("other");
+  // Radio cards, as the welcome's choices: each says what it means.
+  segmented(sel, {
+    cls: "cards",
+    name: () => tr("ai.prov.label"),
+    subs: { opencode: "ai.prov.help.free", openai: "ai.prov.help.opencode", anthropic: "ai.prov.help.anthropic", other: "ai.prov.help.opencode", off: "ai.prov.help.off" },
+  });
 
   const value = () => {
     if (sel.value !== "other") return sel.value;
@@ -586,7 +595,6 @@ function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) 
     const v = value();
     const s = sel.value;
     q("other-row").classList.toggle("hidden", s !== "other");
-    q("help").textContent = tr(s === "anthropic" ? "ai.prov.help.anthropic" : s === "opencode" ? "ai.prov.help.free" : s === "off" ? "ai.prov.help.off" : "ai.prov.help.opencode");
     const signIn = !!v && v !== "opencode" && v !== "off";
     q("connect-row").classList.toggle("hidden", !signIn);
     q("key-row").classList.toggle("hidden", !signIn || v === "anthropic");
