@@ -236,6 +236,9 @@ function iaStatusChanged() {
 /* Conversations under the sidebar's AI entry, like recent folders under
    Files; the open conversation is selected there. */
 const IA_GLYPH = '<svg viewBox="0 0 24 24"><path d="M12 2.5 14 8l5.5 2-5.5 2-2 5.5L10 12 4.5 10 10 8zm6.5 10 1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z"/></svg>';
+/* The sidebar's way to every conversation: an arrow. */
+const IA_ALL_GLYPH = '<svg viewBox="0 0 24 24"><path d="m12 4-1.4 1.4 5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8z"/></svg>';
+
 function iaRenderSide() {
   const box = $("side-ia");
   box.innerHTML = "";
@@ -258,7 +261,7 @@ function iaRenderSide() {
   if (ordered.length > 4) {
     const all = document.createElement("button");
     all.className = "side-item";
-    all.innerHTML = `<span class="glyph" aria-hidden="true">…</span><span class="lbl">${esc(tr("ia.list.all"))}</span>`;
+    all.innerHTML = `<span class="glyph" aria-hidden="true">${IA_ALL_GLYPH}</span><span class="lbl">${esc(tr("ia.list.all"))}</span>`;
     all.onclick = () => {
       switchView("ia");
       if (IA.open) iaBack();
@@ -1000,6 +1003,8 @@ onMenu("ia", async (arg) => {
   if (what === "pin") {
     IA.pinned.has(id) ? IA.pinned.delete(id) : IA.pinned.add(id);
     iaSavePins();
+    // The sidebar shows the pinned conversations first.
+    iaRenderSide();
     if (!IA.open) iaRenderList();
   }
   if (what === "save") {

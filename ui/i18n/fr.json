@@ -1560,7 +1560,7 @@
     "one": "{shown} sur {n} conversation",
     "other": "{shown} sur {n} conversations"
   },
-  "ia.list.all": "Toutes les conversations",
+  "ia.list.all": "Tous les objets",
   "ia.list.search": "Rechercher dans les conversations",
   "ia.list.kind": "Type",
   "ia.list.kind_all": "Tous les types",

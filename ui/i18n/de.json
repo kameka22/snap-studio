@@ -1560,7 +1560,7 @@
     "one": "{shown} von {n} Unterhaltung",
     "other": "{shown} von {n} Unterhaltungen"
   },
-  "ia.list.all": "Alle Unterhaltungen",
+  "ia.list.all": "Alle Objekte",
   "ia.list.search": "Unterhaltungen durchsuchen",
   "ia.list.kind": "Art",
   "ia.list.kind_all": "Alle Arten",

@@ -1513,7 +1513,7 @@
   "ia.count_shown": {
     "other": "대화 {n}개 중 {shown}개"
   },
-  "ia.list.all": "모든 대화",
+  "ia.list.all": "모든 객체",
   "ia.list.search": "대화 검색",
   "ia.list.kind": "종류",
   "ia.list.kind_all": "모든 종류",

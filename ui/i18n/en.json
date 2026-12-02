@@ -1557,7 +1557,7 @@
     "one": "{shown} of {n} conversation",
     "other": "{shown} of {n} conversations"
   },
-  "ia.list.all": "All conversations",
+  "ia.list.all": "All objects",
   "ia.list.search": "Search conversations",
   "ia.list.kind": "Kind",
   "ia.list.kind_all": "All kinds",
