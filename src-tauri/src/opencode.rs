@@ -80,10 +80,11 @@ pub struct Spec {
 }
 
 /// OpenCode's configuration for a conversation, passed inline
-/// (`OPENCODE_CONFIG_CONTENT`, above the user's own files): the same rules
-/// as Claude on this computer — files of the workspace are written without
-/// asking, commands and the web ask in the chat, and anything outside the
-/// workspace asks too. The model is chosen over ACP once the session is
+/// (`OPENCODE_CONFIG_CONTENT`, above the user's own files): files of the
+/// workspace are written without asking, commands and the web ask in the
+/// chat, and OpenCode's file tools are refused anything outside the
+/// workspace, without a card. Not a sandbox: a command, once allowed, runs
+/// with the user's rights. The model is chosen over ACP once the session is
 /// there (`session/set_config_option`).
 pub fn config() -> Value {
     json!({
@@ -94,7 +95,7 @@ pub fn config() -> Value {
             "edit": "allow",
             "bash": "ask",
             "webfetch": "ask",
-            "external_directory": "ask",
+            "external_directory": "deny",
         },
     })
 }
@@ -448,15 +449,27 @@ impl Translator {
     }
 }
 
-/// An OpenCode permission request as the view's permission card.
-pub fn request_event(request_id: &str, params: &Value) -> Value {
+/// The tool a permission request is for, as the view names it.
+fn request_tool(params: &Value) -> String {
     let call = &params["toolCall"];
     let kind = call["kind"].as_str().unwrap_or_default();
     // OpenCode 2 names the tool (`name`); its title describes the call.
     let named = call["name"].as_str().filter(|n| !n.is_empty());
     let title = named.or_else(|| call["title"].as_str()).unwrap_or_default();
-    let name = tool_name(if named.is_none() && kind == "execute" { "bash" } else { title }, kind);
-    let can_always = params["options"].as_array().into_iter().flatten().any(|o| o["kind"] == "allow_always");
+    tool_name(if named.is_none() && kind == "execute" { "bash" } else { title }, kind)
+}
+
+/// A command is allowed once at a time, never "always": nothing confines
+/// it, so each one is seen before it runs.
+fn may_always(params: &Value) -> bool {
+    request_tool(params) != "Bash" && params["options"].as_array().into_iter().flatten().any(|o| o["kind"] == "allow_always")
+}
+
+/// An OpenCode permission request as the view's permission card.
+pub fn request_event(request_id: &str, params: &Value) -> Value {
+    let call = &params["toolCall"];
+    let name = request_tool(params);
+    let can_always = may_always(params);
     json!({
         "type": "control_request",
         "request_id": request_id,
@@ -473,7 +486,7 @@ pub fn request_event(request_id: &str, params: &Value) -> Value {
 /// The option answering a permission request: the first of the wanted kind
 /// that OpenCode offers.
 pub fn chosen_option(params: &Value, allow: bool, always: bool) -> Option<String> {
-    let wanted: &[&str] = match (allow, always) {
+    let wanted: &[&str] = match (allow, always && may_always(params)) {
         (true, true) => &["allow_always", "allow_once"],
         (true, false) => &["allow_once"],
         (false, _) => &["reject_once", "reject_always"],
@@ -1128,23 +1141,28 @@ mod tests {
         assert_eq!(e["type"], "control_request");
         assert_eq!(e["request"]["tool_name"], "Bash");
         assert_eq!(e["request"]["input"]["command"], "date");
-        assert_eq!(e["request"]["can_always"], true);
+        assert_eq!(e["request"]["can_always"], false, "a command: never always");
         assert_eq!(chosen_option(&params, true, false).as_deref(), Some("once"));
-        assert_eq!(chosen_option(&params, true, true).as_deref(), Some("always"));
+        assert_eq!(chosen_option(&params, true, true).as_deref(), Some("once"), "a command: once, even asked always");
         assert_eq!(chosen_option(&params, false, true).as_deref(), Some("reject"));
+        // Other tools may still be allowed always.
+        let mut web = params.clone();
+        web["toolCall"] = json!({ "toolCallId": "w", "name": "webfetch", "kind": "fetch", "status": "pending", "rawInput": { "url": "https://example.com" } });
+        assert_eq!(request_event("acp-8", &web)["request"]["can_always"], true);
+        assert_eq!(chosen_option(&web, true, true).as_deref(), Some("always"));
         let only_once = json!({ "options": [{ "optionId": "o", "kind": "allow_once" }] });
         assert_eq!(chosen_option(&only_once, true, true).as_deref(), Some("o"), "always falls back to once");
         assert_eq!(chosen_option(&only_once, false, false), None, "no way to refuse: cancelled");
     }
 
     #[test]
-    fn the_config_asks_before_commands_and_the_web() {
+    fn the_config_asks_before_commands_and_the_web_and_refuses_outside() {
         let c = config();
         assert!(c.get("model").is_none(), "chosen over ACP");
         assert_eq!(c["permission"]["edit"], "allow");
         assert_eq!(c["permission"]["bash"], "ask");
         assert_eq!(c["permission"]["webfetch"], "ask");
-        assert_eq!(c["permission"]["external_directory"], "ask");
+        assert_eq!(c["permission"]["external_directory"], "deny", "outside the workspace: refused");
     }
 
     #[test]
