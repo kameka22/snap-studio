@@ -494,7 +494,7 @@ const AI_OTHER_PROVIDERS = ["google", "openrouter", "mistral", "groq", "deepseek
    provider's page where it has one), and an API key as a last resort.
    `onChange(value)` hears every new choice; `value()` is the provider
    chosen ("off" for no AI), null while "Other provider" names none. */
-function aiProviderPanel(box, { onChange = () => {} } = {}) {
+function aiProviderPanel(box, { onChange = () => {}, onInput = () => {} } = {}) {
   box.innerHTML = `<div class="group ai-prov">
     <label class="grow-row"><span class="k"><span>${esc(tr("ai.prov.label"))}</span><span class="sub" data-r="help"></span></span>
       <select data-r="provider">
@@ -557,8 +557,10 @@ function aiProviderPanel(box, { onChange = () => {} } = {}) {
     changed();
     if (sel.value === "other") other.focus();
   });
-  // Typed: shown at once, chosen once the name is complete.
-  other.addEventListener("input", render);
+  other.addEventListener("input", () => {
+    render();
+    onInput(value());
+  });
   other.addEventListener("change", changed);
   q("connect").addEventListener("click", () => {
     const v = value();

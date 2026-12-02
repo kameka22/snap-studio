@@ -597,7 +597,8 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
                 // chosen since (the config only sets a new session's) is applied.
                 let set = sess.call("session/set_model", json!({ "sessionId": stored, "modelId": spec.model }), SETUP_TIMEOUT);
                 if let Err(e) = set {
-                    eprintln!("[opencode] model {} not set on {stored}: {e}", spec.model);
+                    fail(format!("OpenCode could not select model {}: {e}", spec.model));
+                    return close_session(&sess);
                 }
                 sid = Some(stored.to_string());
             }
@@ -930,8 +931,12 @@ for line in sys.stdin:
     elif meth == "session/new":
         out({"jsonrpc": "2.0", "id": i, "result": {"sessionId": "ses_new"}})
     elif meth == "session/set_model":
-        model = m["params"]["modelId"]
-        out({"jsonrpc": "2.0", "id": i, "result": {}})
+        requested = m["params"]["modelId"]
+        if requested == "openai/unavailable":
+            out({"jsonrpc": "2.0", "id": i, "error": {"code": -32602, "message": "Model unavailable"}})
+        else:
+            model = requested
+            out({"jsonrpc": "2.0", "id": i, "result": {}})
     elif meth == "session/prompt":
         pending = i
         text = m["params"]["prompt"][0]["text"]
@@ -1031,10 +1036,21 @@ for line in sys.stdin:
         // Resumed: the stored session is loaded, its replay not shown again,
         // and the model chosen since applies to it.
         got.lock().unwrap().clear();
-        start(spec(Some("old"), "openai/gpt-5"), "again".into(), listener, Box::new(|_| panic!("no new session"))).unwrap();
+        start(spec(Some("old"), "openai/gpt-5"), "again".into(), listener.clone(), Box::new(|_| panic!("no new session"))).unwrap();
         wait_for(&got, |e| e.iter().any(|x| x["type"] == "result"));
         assert_eq!(texts(&got.lock().unwrap()), vec!["pong again @openai/gpt-5"]);
         close("oc-test");
+        wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
+
+        // A refused model must fail the turn before sending the prompt.
+        got.lock().unwrap().clear();
+        start(spec(Some("old"), "openai/unavailable"), "unsent".into(), listener, Box::new(|_| panic!("no new session"))).unwrap();
+        wait_for(&got, |e| e.iter().any(|x| x["type"] == "exited"));
+        let events = got.lock().unwrap();
+        let result = events.iter().find(|x| x["type"] == "result").unwrap();
+        assert_eq!(result["is_error"], true);
+        assert!(result["result"].as_str().unwrap().contains("Model unavailable"));
+        assert!(texts(&events).is_empty());
     }
 
     /// Against a real OpenCode and its free model (network):

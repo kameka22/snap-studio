@@ -136,9 +136,8 @@ function setAiPanelShow(on) {
   $("set-ai-panel").classList.toggle("hidden", !on);
   $("set-ai-change").setAttribute("aria-expanded", String(on));
   if (!on) return;
-  setAiPanel = aiProviderPanel($("set-ai-panel-box"), {
-    onChange: (v) => ($("set-ai-apply").disabled = !v),
-  });
+  const updateApply = (v) => ($("set-ai-apply").disabled = !v);
+  setAiPanel = aiProviderPanel($("set-ai-panel-box"), { onChange: updateApply, onInput: updateApply });
   $("set-ai-apply").disabled = !setAiPanel.value();
   $("set-ai-panel-box").querySelector("select").focus();
 }
