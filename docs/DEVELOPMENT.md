@@ -159,7 +159,8 @@ src-tauri/src/
   ia.rs pty.rs    AI conversations, terminal   slicers.rs    installed slicers
   ia_tools/       what the AI gets in each workspace: mf.py (3MF), export.py,
                   measure.py, the export-3mf skill
-  chat.rs         AI chat view: Claude Code in stream-json mode, log, attachments
+  chat.rs         AI chat view: routes a conversation to Claude (claude_pty.rs)
+                  or OpenCode (opencode.rs), log, attachments
   opencode.rs     OpenCode over ACP: conversations and Snappy for every provider
                   but Anthropic, permissions, models, sign-ins and keys
   opencode_install.rs  OpenCode (pinned version) downloaded, verified and

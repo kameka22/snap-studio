@@ -678,16 +678,20 @@ bienvenue ou dans Réglages → IA :
 Réglages → IA présente le fournisseur dans une carte, avec sa connexion et
 ce dont il a besoin, et un **modèle par défaut** pour toute nouvelle
 conversation, quel que soit le module ; une conversation peut toujours
-changer de modèle, chez son fournisseur. Une conversation garde le
-fournisseur avec lequel elle a commencé, signalé par un badge dans la liste.
+changer de modèle, chez son fournisseur. Une conversation de Créer
+garde le fournisseur avec lequel elle a commencé, signalé par un badge dans
+la liste.
 Si vous aviez l'app avant la 0.22, votre configuration reste telle quelle :
 un court message au premier lancement explique ce qui change.
 
 **Avec OpenCode**, l'IA tourne sur cet ordinateur, dans le dossier de la
 conversation : elle y écrit ses fichiers sans demander, les outils de
 fichiers d'OpenCode n'ont accès à rien en dehors, et chaque commande ou
-accès au web demande d'abord votre accord dans la discussion. Ce n'est pas
-un bac à sable : une commande que vous autorisez tourne avec vos droits.
+page web qu'elle récupère demande d'abord votre accord dans la discussion.
+Snap Studio ne fixe pas de règle propre pour la recherche web d'OpenCode.
+Une commande s'autorise une fois à la fois ; pour les autres outils,
+« Toujours autoriser » dure autant qu'OpenCode le garde. Ce n'est pas un bac
+à sable : une commande que vous autorisez tourne avec vos droits.
 
 **Avec Claude**, elle tourne soit dans un bac à sable, soit directement sur
 votre ordinateur. Sous macOS et Linux, le bac à sable est **celui de Claude
@@ -784,8 +788,9 @@ profils et les têtes sont ceux de la U1.
 (vérifier les mises à jour, télécharger le moteur), vos imprimantes sur le
 réseau local, les sites ouverts dans Explorer et, si vous utilisez l'IA, le
 fournisseur d'IA choisi : les modèles gratuits d'OpenCode, OpenAI, Google,
-un autre fournisseur, ou Anthropic par Claude Code (avec Ollama, la
-conversation reste sur cet ordinateur). Les messages de Snappy y vont aussi, avec ce que
+un autre fournisseur, ou Anthropic par Claude Code (avec Ollama, une
+conversation de Créer reste sur cet ordinateur, et les messages de Snappy
+aussi dès que Snappy utilise un modèle Ollama). Les messages de Snappy y vont aussi, avec ce que
 ses outils lisent dans l'app ; les numéros de série, adresses IP, noms
 d'hôte et chemins de fichiers en sont retirés avant, et une photo de la
 caméra ne part qu'avec votre accord. Il envoie aussi un signal anonyme au démarrage :

@@ -613,14 +613,17 @@ Settings → AI:
 Settings → AI shows the provider in one card, with its sign-in and what it
 needs, and a **default model** for every new conversation, whatever the
 module; a conversation can still change its own model, within its provider.
-A conversation keeps the provider it was started with, shown by a badge in
-the list. If you had the app before 0.22, your setup is kept as it was: a
+A Create conversation keeps the provider it was started with, shown by a
+badge in the list. If you had the app before 0.22, your setup is kept as it was: a
 short notice at the first launch says what changed.
 
 **With OpenCode**, the AI runs on this computer, in the conversation's
 folder: it writes its files there without asking, OpenCode's file tools are
-refused anything outside it, and each command or web access asks in the chat
-first. It is not a sandbox: a command you allow runs with your rights.
+refused anything outside it, and each command or web page it fetches asks in
+the chat first. Snap Studio sets no rule of its own for OpenCode's web
+search. A command is allowed one at a time; for the other tools, "Always
+allow" lasts as OpenCode keeps it. It is not a sandbox: a command you allow
+runs with your rights.
 
 **With Claude**, it runs either in a sandbox or directly on your computer.
 On macOS and Linux the sandbox is **Claude Code's own** (built-in): Claude
@@ -707,8 +710,9 @@ U1's.
 updates and download the engine), to your printers on the local network, to
 the sites you open in Explore, and — if you use the AI — to the AI
 provider you chose: OpenCode's free models, OpenAI, Google, another
-provider, or Anthropic through Claude Code (with Ollama, the conversation
-stays on this computer). Snappy's messages go there too, with what its tools
+provider, or Anthropic through Claude Code (with Ollama, a Create
+conversation stays on this computer, and so do Snappy's messages once Snappy
+uses an Ollama model). Snappy's messages go there too, with what its tools
 read in the app; printer serial numbers, IP addresses, hostnames and file
 paths are filtered out first, and a camera picture leaves only after you
 allow it. It also sends one anonymous signal at start: see
