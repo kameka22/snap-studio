@@ -827,6 +827,7 @@
   "prepare.menu.dup": "複製",
   "prepare.menu.dup_many": "{n} 個のオブジェクトを複製",
   "prepare.menu.split": "オブジェクトに分割",
+  "prepare.menu.combine": "{n} 個のオブジェクトを結合",
   "prepare.menu.center": "プレートの中央に配置",
   "prepare.menu.reset_rot": "回転をリセット",
   "prepare.menu.orient": "自動向き調整",
@@ -1219,6 +1220,12 @@
   "prepare.split.done": {
     "other": "{n} 個のオブジェクトに分割しました"
   },
+  "prepare.combine": "1 つのオブジェクトに結合：選択したオブジェクトが 1 つのオブジェクトのパーツになり、それぞれの位置と色を保ちます",
+  "prepare.combine.short": "結合",
+  "prepare.combine.done": "{n} 個のオブジェクトを 1 つに結合しました",
+  "prepare.combine.changed": "結合中に選択が変わったため、何も結合していません",
+  "prepare.combine.err_colours": "これらのオブジェクトは合わせて 16 色を超えるため、結合できません",
+  "prepare.combine.err_heights": "これらのオブジェクトは高さによる色変更が異なるため、結合できません",
   "prepare.remove.short": "削除",
   "prepare.clear.short": "空にする",
   "prepare.occupied.title": {

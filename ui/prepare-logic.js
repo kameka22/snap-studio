@@ -158,7 +158,7 @@ const plScaleSplit = (scale, wanted) => !!wanted || !plUniform(scale);
 /* Toolbar of the plate: which buttons show, which act. Only the useful
    ones show; Save, Clear and Slice stay, disabled when they cannot act.
    A button busy (orienting, splitting) or a tool still on stays in view. */
-function plTools({ n = 0, sel = 0, onBed = 0, sliceable = false, tool = null, orienting = false, splitting = false, overhangs = false }) {
+function plTools({ n = 0, sel = 0, onBed = 0, sliceable = false, tool = null, orienting = false, splitting = false, combining = false, overhangs = false }) {
   const t = (show, on) => ({ show: !!show, on: !!(show && on) });
   return {
     "p-rotate": t(sel || tool === "rotate", true),
@@ -167,7 +167,9 @@ function plTools({ n = 0, sel = 0, onBed = 0, sliceable = false, tool = null, or
     "p-arrange": t(onBed, true),
     "p-overhangs": t(n || overhangs, true),
     "p-dup": t(sel, true),
-    "p-split": t(sel || splitting, !splitting && sel),
+    "p-split": t(sel || splitting, !splitting && !combining && sel),
+    // Two objects at least.
+    "p-combine": t(sel > 1 || combining, !combining && !splitting && sel > 1),
     "p-del": t(sel, true),
     "p-save": { show: true, on: n > 0 },
     "p-clear": { show: true, on: n > 0 },
@@ -286,6 +288,87 @@ function plTyping(el) {
   return !PL_NOT_TYPED.has(String(el.type || "text").toLowerCase());
 }
 
+/* ------------------------------------------------------------ combining */
+
+/* How objects combined into one keep their colours: the combined object's
+   extruder for each colour of each source (`maps`, one per source), and
+   what goes with it. `sources`, in plate order: { colors (prColors),
+   own (its colours, none for an uncoloured object), heads (its own head
+   per colour), pick ("by colour" mode), filaments ({ ext: { kind, color } }),
+   hc, hcl }. `mode`: the plate's ("object", "colour" or "height").
+   `taken`: the extruders the plate's other objects use.
+
+   A colour keeps its number where it can: "by colour" mode maps the
+   plate's colours by number. Colours of one number that print
+   differently (another head chosen, another colour from another file,
+   another picked head) take free numbers, the picked head going to the
+   plate's mapping for them (`colourHeads`). { error } when it cannot be:
+   more than 16 colours, or colour changes at a height that differ. */
+function plCombine(sources, mode, taken = []) {
+  const picks = new Set(sources.map((s) => s.pick ?? null));
+  // A head picked alike for all ("by colour" mode, kept in the others).
+  const pick = picks.size === 1 ? [...picks][0] : null;
+  const mixed = mode === "colour" && picks.size > 1;
+  // Each source's colours, keyed by how they print.
+  const keys = new Map(); // key → { ext, keep, pick, src, from }
+  const keyOf = sources.map((s, i) =>
+    Object.fromEntries(
+      s.colors.map((ext) => {
+        let key, keep = true, head = null;
+        if (mode === "colour") {
+          if (mixed && s.pick != null) [key, keep, head] = [`${ext}|p${s.pick}`, false, s.pick];
+          // Uncoloured, no head picked: a colour of its own, to map.
+          else if (pick == null && !s.own.length) [key, keep] = [`u${i}|${ext}`, false];
+          else key = String(ext);
+        } else key = `${ext}|${s.heads?.[ext] ?? ""}|${s.filaments?.[ext]?.color ?? ""}`;
+        if (!keys.has(key)) keys.set(key, { ext, keep, head, src: i });
+        return [ext, key];
+      })
+    )
+  );
+  // Numbers kept first, then the free ones (none another object uses).
+  const used = new Set();
+  const number = new Map();
+  for (const [key, k] of keys) if (k.keep && !used.has(k.ext)) (number.set(key, k.ext), used.add(k.ext));
+  const busy = new Set([...used, ...taken.map(Number)]);
+  for (const [key] of keys) {
+    if (number.has(key)) continue;
+    let n = 1;
+    while (busy.has(n)) n++;
+    if (n > 16) return { error: "colours" };
+    number.set(key, n);
+    busy.add(n);
+  }
+  const maps = keyOf.map((m) => Object.fromEntries(Object.entries(m).map(([ext, key]) => [ext, number.get(key)])));
+  const heads = {}, filaments = {}, colourHeads = {};
+  for (const [key, k] of keys) {
+    const n = number.get(key), s = sources[k.src];
+    const own = s.heads?.[k.ext];
+    if (own != null && heads[n] == null) heads[n] = own;
+    const f = s.filaments?.[k.ext];
+    if (f && !filaments[n]) filaments[n] = f;
+    if (k.head != null) colourHeads[n] = k.head;
+  }
+  // Colour changes at a height: those of the sources having some, their
+  // extruders renumbered, alike or none.
+  let hc = null, hcl = null;
+  for (const [i, s] of sources.entries()) {
+    if (!s.hc?.length) continue;
+    const mine = s.hc.map((c) => ({ ...c, ext: maps[i][c.ext] ?? c.ext }));
+    if (hc && JSON.stringify(hc) !== JSON.stringify(mine)) return { error: "heights" };
+    [hc, hcl] = [mine, hc ? hcl : s.hcl ?? null];
+  }
+  return { maps, heads, pick, colourHeads, filaments, hc, hcl };
+}
+
+/* A source's map as the engine takes it: its extruders 1 to 16, each the
+   combined one counted from 0 (an extruder it does not use: its first
+   colour's). */
+function plCombineMap(map) {
+  const first = Object.values(map)[0] ?? 1;
+  return Array.from({ length: 16 }, (_, i) => (map[i + 1] ?? first) - 1);
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { plTyping, plPalette, plUncoloured, plPlateColours, plMigrateToColour, plMigrateToObject, plUnmapped, plBulk, plBedState, plGroups, plSliced, plRange, plSnapAngle, plWrapDeg, plNudge, plInside, plParkSpot, plRangeIds, plProject, plScreenBox, plMarquee, plUniform, plScaleSplit, plTools, plSupportBadge, plHintKey };
+  module.exports = { plTyping, plPalette, plUncoloured, plPlateColours, plMigrateToColour, plMigrateToObject, plUnmapped, plBulk, plBedState, plGroups, plSliced, plRange, plSnapAngle, plWrapDeg, plNudge, plInside, plParkSpot, plRangeIds, plProject, plScreenBox, plMarquee, plUniform, plScaleSplit, plTools, plSupportBadge, plHintKey, plCombine, plCombineMap };
 }

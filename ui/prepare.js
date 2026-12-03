@@ -211,6 +211,9 @@ function prLoadState() {
   // The mode is the Settings default at each start, never the file's;
   // a plate with colour changes at a height keeps that mode.
   PR.assoc = PR.hz?.changes?.length ? "height" : PRUI.assocDefault;
+  // Combined objects (prCombine) neither this plate nor a print refers to
+  // any more: their models go (Undo's history does not outlive the app).
+  setTimeout(() => invoke("plate_combined_prune", { keep: PR.objects.map((o) => o.path) }).catch(() => {}));
 }
 
 /* ------------------------------------------------------------ history */
@@ -1267,6 +1270,7 @@ function prMenuFor(id, x, y) {
   nativeMenu([
     { id: "prep:dup", label: many ? tr("prepare.menu.dup_many", { n: PR.sel.size }) : tr("prepare.menu.dup") },
     { id: "prep:split", label: tr("prepare.menu.split") },
+    ...(many ? [{ id: "prep:combine", label: tr("prepare.menu.combine", { n: PR.sel.size }) }] : []),
     { id: "prep:center", label: tr("prepare.menu.center") },
     { id: "prep:resetrot", label: tr("prepare.menu.reset_rot") },
     { id: "prep:orient", label: tr("prepare.menu.orient") },
@@ -1317,6 +1321,7 @@ function prStatus() {
     tool: PR.tool,
     orienting: !!PR.orienting,
     splitting: !!PR.splitting,
+    combining: !!PR.combining,
     overhangs: PR.overhangs,
   });
   for (const [id, t] of Object.entries(tools)) {
@@ -2458,7 +2463,8 @@ $("p-overhangs").addEventListener("click", () => prSetOverhangs(!PR.overhangs));
 /* Saves the whole plate as 3MF (the model's parts and extruders kept). */
 async function prSavePlate() {
   if (!PR.objects.length) return;
-  const dir = state.dir || PR.objects[0].path.replace(/[\\/][^\\/]*$/, "");
+  // Beside the plate's first model, never in the app's data.
+  const dir = state.dir || (PR.objects.find((o) => !prCombined(o.path)) || PR.objects[0]).path.replace(/[\\/][^\\/]*$/, "");
   const sep = dir.includes("\\") ? "\\" : "/"; // Windows paths too
   const dest = await window.__TAURI__.dialog
     .save({ defaultPath: dir + sep + tr("prepare.default_name"), filters: [{ name: "3MF", extensions: ["3mf"] }] })
@@ -2693,6 +2699,76 @@ async function prSplit() {
   }
 }
 
+/* A combined object's model, generated in the app's data (plate.rs). */
+const prCombined = (path) => /[\\/]combined-[0-9a-f]+-\d+\.3mf$/.test(String(path));
+
+/* Combine: the selected objects become one, made of their parts, each in
+   its place with its colours and heads (plCombine). Its model is written
+   in the app's data; the plate refers to it as to any file. */
+async function prCombine() {
+  const sel = PR.objects.filter((o) => PR.sel.has(o.id));
+  if (sel.length < 2 || PR.combining || PR.splitting) return;
+  PR.combining = true;
+  prStatus();
+  try {
+    const models = await Promise.all(sel.map((o) => headsModel(o.path)));
+    const sources = sel.map((o, i) => ({
+      colors: prColors(o),
+      own: prOwnColours(o),
+      heads: o.heads || {},
+      pick: o.pick ?? null,
+      filaments: Object.fromEntries((models[i]?.filaments || []).map((f) => [f.index, { kind: f.kind, color: f.color }])),
+      hc: o.hc || null,
+      hcl: o.hcl || null,
+    }));
+    const taken = PR.objects.filter((o) => !PR.sel.has(o.id)).flatMap(prColors);
+    const plan = plCombine(sources, PR.assoc || "object", taken);
+    if (plan.error) return toast(tr(plan.error === "heights" ? "prepare.combine.err_heights" : "prepare.combine.err_colours"), true);
+    // The selection as it was asked for: changed meanwhile, the result is
+    // not the one wanted.
+    const before = JSON.stringify([PR.assoc, sel.map(prStored)]);
+    const made = await invoke("plate_combine", {
+      sources: sel.map((o, i) => ({ path: o.path, item: o.item, piece: o.piece ?? null, name: o.name, pos: o.pos, rot: o.rot, scale: o.scale, extruder_map: plCombineMap(plan.maps[i]) })),
+      name: sel[0].name,
+      filaments: Object.entries(plan.filaments).map(([index, f]) => ({ index: +index, kind: f.kind || "", color: f.color || null })),
+    }).catch((e) => (toast(String(e), true), null));
+    if (!made) return;
+    const now = PR.objects.filter((o) => PR.sel.has(o.id));
+    if (JSON.stringify([PR.assoc, now.map(prStored)]) !== before) return toast(tr("prepare.combine.changed"), true);
+    prRemember();
+    const o = {
+      id: PR.nextId++,
+      name: sel[0].name,
+      path: made.path,
+      item: made.item.index,
+      pos: [made.item.center[0], made.item.center[1]],
+      rot: [0, 0, 0],
+      scale: [1, 1, 1],
+      size: made.item.size,
+      plate: 1,
+      extruders: made.item.extruders,
+      heads: plan.heads,
+      ...(plan.pick != null ? { pick: plan.pick } : {}),
+      ...(plan.hc ? { hc: plan.hc, hcl: plan.hcl } : {}),
+      cv: COLORS_VERSION,
+    };
+    const at = PR.objects.indexOf(sel[0]);
+    PR.objects = PR.objects.filter((x) => !PR.sel.has(x.id));
+    PR.objects.splice(Math.min(at, PR.objects.length), 0, o);
+    Object.assign(PR.colourHeads, plan.colourHeads);
+    PR.sel = new Set([o.id]);
+    SHAPES.clear();
+    prSave();
+    prRenderInspector();
+    if (PR.gl) await prLoadMesh(o);
+    prSchedule();
+    toast(tr("prepare.combine.done", { n: sel.length }));
+  } finally {
+    PR.combining = false;
+    prStatus();
+  }
+}
+
 /* Moves the selection, as a block. */
 function prMoveSelection(dx, dy, remember = true) {
   if (!PR.sel.size) return;
@@ -2767,7 +2843,8 @@ function prepareScene() {
     return null;
   }
   const files = [...new Set(on.map((o) => o.path))];
-  const name = files.length === 1 ? files[0].split(/[\\/]/).pop().replace(/\.(3mf|stl)$/i, "") : tr("slice.plate").toLowerCase();
+  // A combined object's model is named after the object, not its file.
+  const name = files.length !== 1 ? tr("slice.plate").toLowerCase() : prCombined(files[0]) ? on[0].name : files[0].split(/[\\/]/).pop().replace(/\.(3mf|stl)$/i, "");
   return {
     name,
     files,
@@ -2786,6 +2863,7 @@ onMenu("prep", async (what) => {
   if (what === "colour") prColourAction(byId(PR.menuId), PR.menuAt?.x || 0, PR.menuAt?.y || 0);
   if (what === "dup") prDuplicate();
   if (what === "split") prSplit();
+  if (what === "combine") prCombine();
   if (what === "center") prCenterSelection();
   if (what === "resetrot") prResetRotation();
   if (what === "arrange") prArrange();
@@ -2837,6 +2915,7 @@ function prEmpty() {
 $("p-del").addEventListener("click", prRemoveSelection);
 $("p-dup").addEventListener("click", prDuplicate);
 $("p-split").addEventListener("click", prSplit);
+$("p-combine").addEventListener("click", prCombine);
 $("p-rotate").addEventListener("click", () => prSetTool("rotate"));
 $("p-face").addEventListener("click", () => prSetTool("face"));
 $("p-orient").addEventListener("click", (e) => prOrient(e.shiftKey));

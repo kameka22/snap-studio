@@ -142,7 +142,11 @@ const vis = (st) => Object.entries(L.plTools(st)).filter(([, v]) => v.show).map(
 assert.deepStrictEqual(vis({}), ["p-save", "p-clear", "p-slice"], "empty plate");
 assert.deepStrictEqual(vis({ n: 2, onBed: 2, sliceable: true }), ["p-face", "p-orient", "p-arrange", "p-overhangs", "p-save", "p-clear", "p-slice"], "nothing selected");
 assert.deepStrictEqual(vis({ n: 2, onBed: 0 }), ["p-face", "p-overhangs", "p-save", "p-clear", "p-slice"], "all beside the plate");
-assert.strictEqual(vis({ n: 2, sel: 1, onBed: 2 }).length, 11, "a selection: all");
+assert.strictEqual(vis({ n: 2, sel: 1, onBed: 2 }).length, 11, "one object: all but Combine");
+assert.strictEqual(vis({ n: 2, sel: 2, onBed: 2 }).length, 12, "two: Combine too");
+assert.ok(vis({ n: 2, sel: 2, onBed: 2 }).indexOf("p-combine") === vis({ n: 2, sel: 2, onBed: 2 }).indexOf("p-split") + 1, "beside Split");
+assert.deepStrictEqual(L.plTools({ n: 2, sel: 2, combining: true })["p-combine"], { show: true, on: false });
+assert.strictEqual(L.plTools({ n: 2, sel: 2, combining: true })["p-split"].on, false);
 assert.ok(vis({ overhangs: true }).includes("p-overhangs"), "the overhang view on stays in view");
 assert.ok(vis({ n: 1, tool: "rotate" }).includes("p-rotate"), "a tool on stays in view");
 const busy = L.plTools({ n: 1, sel: 1, onBed: 1, orienting: true, splitting: true });
@@ -259,5 +263,63 @@ assert.strictEqual(L.plTyping({ tagName: "INPUT" }), true, "no type is text");
 assert.strictEqual(L.plTyping({ tagName: "TEXTAREA" }), true);
 assert.strictEqual(L.plTyping({ tagName: "SELECT" }), true);
 assert.strictEqual(L.plTyping({ tagName: "DIV", isContentEditable: true }), true);
+
+// Combining: the colours keep their numbers where they can.
+{
+  const red = { kind: "PLA", color: "#ff0000" }, blue = { kind: "PLA", color: "#0000ff" };
+  const src = (o) => ({ colors: [1], own: [1], heads: {}, pick: null, filaments: { 1: red }, hc: null, hcl: null, ...o });
+
+  // By object: one colour, one head: one number.
+  let r = L.plCombine([src({ heads: { 1: 2 } }), src({ heads: { 1: 2 } })], "object");
+  assert.deepStrictEqual(r.maps, [{ 1: 1 }, { 1: 1 }]);
+  assert.deepStrictEqual(r.heads, { 1: 2 });
+  // Colour 1 of both, on two heads: the second takes a free number.
+  r = L.plCombine([src({ colors: [1, 2], own: [1, 2], heads: { 1: 0, 2: 1 } }), src({ heads: { 1: 3 } })], "object", [3]);
+  assert.deepStrictEqual(r.maps, [{ 1: 1, 2: 2 }, { 1: 4 }], "3 is another object's");
+  assert.deepStrictEqual(r.heads, { 1: 0, 2: 1, 4: 3 });
+  assert.deepStrictEqual(r.filaments[4], red);
+  // Colour 1 of two files, red and blue: two numbers, each its colour.
+  r = L.plCombine([src(), src({ filaments: { 1: blue } })], "object");
+  assert.deepStrictEqual(r.maps, [{ 1: 1 }, { 1: 2 }]);
+  assert.deepStrictEqual([r.filaments[1], r.filaments[2]], [red, blue]);
+  // "By height" keeps them as "by object" does.
+  assert.deepStrictEqual(L.plCombine([src(), src({ filaments: { 1: blue } })], "height").maps, [{ 1: 1 }, { 1: 2 }]);
+
+  // By colour: the plate's colours, by number, whatever their file says.
+  r = L.plCombine([src(), src({ colors: [1, 2], own: [1, 2], filaments: { 1: blue } })], "colour");
+  assert.deepStrictEqual(r.maps, [{ 1: 1 }, { 1: 1, 2: 2 }]);
+  assert.deepStrictEqual(r.colourHeads, {});
+  assert.strictEqual(r.pick, null);
+  // The same head picked for both: still theirs.
+  r = L.plCombine([src({ pick: 2 }), src({ colors: [], own: [], pick: 2 })], "colour");
+  assert.strictEqual(r.pick, 2);
+  // One picked, one by the plate's colours: the picked one's colours print
+  // on its head, under free numbers.
+  r = L.plCombine([src(), src({ colors: [1, 2], own: [1, 2], pick: 3 })], "colour", [2]);
+  assert.deepStrictEqual(r.maps, [{ 1: 1 }, { 1: 3, 2: 4 }]);
+  assert.deepStrictEqual(r.colourHeads, { 3: 3, 4: 3 });
+  assert.strictEqual(r.pick, null);
+  // An uncoloured object without a head: a colour of its own, to map.
+  r = L.plCombine([src(), src({ own: [], filaments: {} })], "colour");
+  assert.deepStrictEqual(r.maps, [{ 1: 1 }, { 1: 2 }]);
+  assert.deepStrictEqual(r.colourHeads, {});
+
+  // More than 16 colours: refused.
+  const many = Array.from({ length: 9 }, (_, i) => i + 1);
+  assert.deepStrictEqual(L.plCombine([src({ colors: many, heads: { 1: 0 } }), src({ colors: many, heads: { 1: 1 }, filaments: { 1: blue } })], "object", [10, 11, 12, 13, 14, 15, 16]), { error: "colours" });
+
+  // Colour changes at a height: renumbered, kept when alike.
+  const hc = [{ z: 2, ext: 1, kind: "auto" }];
+  r = L.plCombine([src({ hc, hcl: { layer_height: 0.2 } }), src()], "object");
+  assert.deepStrictEqual([r.hc, r.hcl], [hc, { layer_height: 0.2 }]);
+  r = L.plCombine([src({ hc }), src({ filaments: { 1: blue }, hc })], "object");
+  assert.deepStrictEqual(r, { error: "heights" }, "the same change, now on two colours");
+  r = L.plCombine([src({ hc }), src({ hc })], "object");
+  assert.deepStrictEqual(r.hc, hc);
+
+  // As the engine takes it.
+  assert.deepStrictEqual(L.plCombineMap({ 1: 3, 2: 4 }).slice(0, 4), [2, 3, 2, 2]);
+  assert.strictEqual(L.plCombineMap({ 1: 1 }).length, 16);
+}
 
 console.log("prepare: ok");

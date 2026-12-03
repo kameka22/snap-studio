@@ -847,6 +847,7 @@
   "prepare.menu.dup": "Duplicate",
   "prepare.menu.dup_many": "Duplicate {n} Objects",
   "prepare.menu.split": "Split into Objects",
+  "prepare.menu.combine": "Combine {n} Objects",
   "prepare.menu.center": "Center on Plate",
   "prepare.menu.reset_rot": "Reset Rotation",
   "prepare.menu.orient": "Auto-Orient",
@@ -1252,6 +1253,12 @@
     "one": "Split into {n} object",
     "other": "Split into {n} objects"
   },
+  "prepare.combine": "Combine into one object: the selected objects become the parts of one, each in its place with its colours",
+  "prepare.combine.short": "Combine",
+  "prepare.combine.done": "Combined {n} objects into one",
+  "prepare.combine.changed": "The selection changed while combining: nothing was combined",
+  "prepare.combine.err_colours": "Together these objects use more than 16 colours: they cannot be combined",
+  "prepare.combine.err_heights": "These objects have different colour changes at a height: they cannot be combined",
   "prepare.remove.short": "Remove",
   "prepare.clear.short": "Clear",
   "prepare.occupied.title": {
