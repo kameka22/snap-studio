@@ -340,8 +340,15 @@ fn cam_view_action(app: tauri::AppHandle, what: String) {
 
 /// A site's icon, as a data URL (None: not found).
 #[tauri::command]
-async fn lib_favicon(id: String) -> Option<String> {
-    library::favicon(&id).await
+async fn lib_favicon(id: String, url: Option<String>) -> Option<String> {
+    library::favicon(&id, url.as_deref()).await
+}
+
+/// What a library's page says of itself (name, description), for one the
+/// user adds.
+#[tauri::command]
+async fn lib_page_info(app: tauri::AppHandle, url: String, id: Option<String>) -> Option<library::PageInfo> {
+    library::page_info(&app, &url, id.as_deref()).await
 }
 
 /// Async on purpose: a sync command runs on the main thread, and creating a
@@ -2330,6 +2337,7 @@ pub fn run() {
             snappy_reply,
             snappy_view_action,
             lib_favicon,
+            lib_page_info,
             lib_open,
             lib_close,
             lib_show,
