@@ -557,7 +557,8 @@ pub async fn page_info(app: &AppHandle, url: &str, id: Option<&str>) -> Option<P
 /// An id the UI gives a library the user adds: `custom-` then lower-case
 /// letters, digits and dashes (also the name of its icon's file).
 fn is_custom_id(id: &str) -> bool {
-    id.strip_prefix("custom-").is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+    id.strip_prefix("custom-")
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
 }
 
 /// The page whose icon a site has: a built-in site's own, or the address of
@@ -1309,10 +1310,16 @@ mod icon_tests {
             <meta name="description" content="Download  3D&nbsp;models &amp; STL files">
             <meta property='og:site_name' content='Cults'>
             <meta property="og:description" content="Other"></head></html>"#;
-        assert_eq!(page_info_of(html, "cults3d.com"), PageInfo { name: Some("Cults".into()), description: Some("Download 3D models & STL files".into()) });
+        assert_eq!(
+            page_info_of(html, "cults3d.com"),
+            PageInfo { name: Some("Cults".into()), description: Some("Download 3D models & STL files".into()) }
+        );
         // No meta: the title's part with the host's name; Open Graph's description.
         let html = r#"<title>Free 3D models — Printables.com</title><meta content="Models by Prusa" property="og:description" />"#;
-        assert_eq!(page_info_of(html, "www.printables.com"), PageInfo { name: Some("Printables.com".into()), description: Some("Models by Prusa".into()) });
+        assert_eq!(
+            page_info_of(html, "www.printables.com"),
+            PageInfo { name: Some("Printables.com".into()), description: Some("Models by Prusa".into()) }
+        );
         // Nothing of the host in the title: its first part.
         assert_eq!(page_info_of("<title>Thangs - Search 3D</title>", "thangs.example").name.as_deref(), Some("Thangs"));
         // An app's name; numeric entities; a data- attribute is not the name.
@@ -1327,7 +1334,10 @@ mod icon_tests {
         let d = page_info_of(&format!(r#"<meta name="description" content="{long}">"#), "a.example").description.unwrap();
         assert!(d.chars().count() <= 160 && d.ends_with("word…"), "{d}");
         // A stray "&" stays as it is.
-        assert_eq!(page_info_of(r#"<meta name="description" content="R&D tools & more">"#, "a").description.as_deref(), Some("R&D tools & more"));
+        assert_eq!(
+            page_info_of(r#"<meta name="description" content="R&D tools & more">"#, "a").description.as_deref(),
+            Some("R&D tools & more")
+        );
     }
 
     #[test]
@@ -1343,7 +1353,11 @@ mod icon_tests {
     #[test]
     fn the_views_reading_is_the_sites_page_once_it_says_something() {
         let read = |href: &str, head: &str| serde_json::to_string(&serde_json::json!({ "href": href, "head": head }).to_string()).unwrap();
-        let (info, icons) = parse_read(&read("https://cults3d.com/fr", r#"<title>Cults</title><meta name="description" content="Models"><link rel="icon" href="/i.png">"#)).unwrap();
+        let (info, icons) = parse_read(&read(
+            "https://cults3d.com/fr",
+            r#"<title>Cults</title><meta name="description" content="Models"><link rel="icon" href="/i.png">"#,
+        ))
+        .unwrap();
         assert_eq!(info, PageInfo { name: Some("Cults".into()), description: Some("Models".into()) });
         assert_eq!(icons, vec!["https://cults3d.com/i.png", "https://cults3d.com/favicon.ico"]);
         assert!(parse_read(&serde_json::to_string("").unwrap()).is_none(), "challenge: read again");
