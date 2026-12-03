@@ -72,6 +72,17 @@ const INTROS = [
     enter: (host) => (host.querySelector("[data-an-on]").checked = AN.status?.enabled !== false),
     apply: (host) => anAnswer(anCountOn(host)),
   },
+  {
+    // Snapmaker's Innovation Fund (phase 2): once, to those who had the app
+    // before, until its community vote closes.
+    id: "community",
+    welcome: false,
+    available: () => communityRunning(),
+    seen: () => localStorage.getItem(COMMUNITY_SEEN) === "1",
+    build: (host) => communityStep(host),
+    enter: () => {},
+    apply: () => localStorage.setItem(COMMUNITY_SEEN, "1"),
+  },
 ];
 
 /* An entry's step, empty until built. */
@@ -209,3 +220,127 @@ function aiIntroBuild(host, { titleId = "" } = {}) {
 window.addEventListener("aichange", () => {
   document.querySelectorAll("[data-ai-intro-current]").forEach((el) => (el.textContent = aiProviderLabel()));
 });
+
+/* ------------------------------------------------------------ support */
+
+/* Supporting Snap Studio: a star on GitHub, a word on its Innovation Fund
+   topic, the fund's community vote. Its step in the notice, its card in
+   Settings → About; the fund's part only while the fund runs. */
+const COMMUNITY = {
+  star: "https://github.com/kameka22/snap-studio",
+  forum: "https://forum.snapmaker.com/t/snap-studio-the-desktop-workshop-for-the-snapmaker-u1-from-file-to-print/43847",
+  // The fund's community vote (snapmaker.com/innovation-fund), UTC.
+  vote: [Date.UTC(2026, 11, 25), Date.UTC(2027, 0, 3, 23, 59)],
+};
+const COMMUNITY_SEEN = "snapstudio.communitySupportSeen";
+const COMMUNITY_DONE = "snapstudio.communitySupportDone";
+const communityRunning = (now = Date.now()) => now <= COMMUNITY.vote[1];
+
+const COMMUNITY_ICONS = {
+  // A light bulb, its rays apart (they shine in turn).
+  bulb: '<svg viewBox="0 0 64 64" aria-hidden="true"><g class="cm-rays"><path d="M32 4v7M12.2 12.2l5 5M51.8 12.2l-5 5M4 32h7M53 32h7"/></g><path class="cm-glass" d="M32 15a15 15 0 0 0-9 27c1.6 1.2 2.5 3 2.5 5v2h13v-2c0-2 .9-3.8 2.5-5a15 15 0 0 0-9-27z"/><path class="cm-base" d="M25.5 52h13v3.5a2.5 2.5 0 0 1-2.5 2.5h-8a2.5 2.5 0 0 1-2.5-2.5z"/><path class="cm-fil" d="M28 44v-8l4-4 4 4v8"/></svg>',
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
+  forum: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m3 5v2h10V8zm0 4v2h7v-2z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+  vote: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13h-.7l-2 2h1.9l1.8 2H5l1.8-2h2l-2-2H6l-3 3v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4zm-1-5-5 5-3.5-3.5 5-5zm-4.3-6.7L6.3 7.6a1 1 0 0 0 0 1.4l4.9 4.9a1 1 0 0 0 1.4 0l6.4-6.4a1 1 0 0 0 0-1.4L14.1 1.3a1 1 0 0 0-1.4 0"/></svg>',
+};
+
+const communityDone = () => {
+  try {
+    return JSON.parse(localStorage.getItem(COMMUNITY_DONE) || "{}") || {};
+  } catch {
+    return {};
+  }
+};
+
+/* The fund's emblem: Snap Studio's own drawing, not Snapmaker's artwork. */
+function communityEmblem() {
+  return `<div class="cm-emblem" aria-hidden="true">
+      <span class="cm-ring"></span>
+      <span class="cm-disc">${COMMUNITY_ICONS.bulb}</span>
+      <i class="cm-spark s1"></i><i class="cm-spark s2"></i><i class="cm-spark s3"></i><i class="cm-spark s4"></i>
+    </div>`;
+}
+
+/* The two things to do, as cards: done ones say thanks. */
+function communityCards() {
+  const done = communityDone();
+  const text = { star: [tr("community.star"), tr("community.star_sub")], forum: [tr("community.forum"), tr("community.forum_sub")] };
+  return ["star", "forum"]
+    .map(
+      (k) => `<button type="button" class="cm-card cm-${k}${done[k] ? " done" : ""}" data-community="${k}">
+        <span class="cm-ic">${COMMUNITY_ICONS[k]}<span class="cm-ok">${COMMUNITY_ICONS.check}</span></span>
+        <span class="cm-txt"><b>${esc(text[k][0])}</b><small data-sub>${esc(done[k] ? tr("community.thanks") : text[k][1])}</small></span>
+        <span class="cm-go" aria-hidden="true">↗</span>
+      </button>`
+    )
+    .join("");
+}
+
+/* The vote's dates, as this language says them. */
+function communityVote() {
+  const f = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: "numeric", month: "long", timeZone: "UTC" });
+  return `<p class="cm-vote">${COMMUNITY_ICONS.vote}<span>${esc(tr("community.vote", { from: f.format(COMMUNITY.vote[0]), to: f.format(COMMUNITY.vote[1]) }))}</span></p>`;
+}
+
+/* The notice's step. */
+function communityStep(host) {
+  host.classList.add("cm-step");
+  host.innerHTML = `
+    ${communityEmblem()}
+    <span class="snappy-kicker cm-kicker">${esc(tr("community.kicker"))}</span>
+    <h1 id="${host.id}-title">${esc(tr("community.title"))}</h1>
+    <p class="w-lead">${esc(tr("community.lead"))}</p>
+    <div class="cm-cards">${communityCards()}</div>
+    ${communityVote()}
+    <p class="w-note">${esc(tr("community.later"))}</p>`;
+}
+
+/* Settings → About: the fund's card while it runs, then the two links. */
+function communityAbout() {
+  const host = $("about-community");
+  if (!host) return;
+  const running = communityRunning();
+  host.className = running ? "cm-about" : "cm-about cm-after";
+  host.innerHTML = running
+    ? `<div class="cm-about-head">${communityEmblem()}<span><b>${esc(tr("community.title"))}</b><small>${esc(tr("community.lead"))}</small></span></div>
+       <div class="cm-cards">${communityCards()}</div>
+       ${communityVote()}`
+    : `<div class="cm-cards">${communityCards()}</div>`;
+}
+
+/* A little burst of confetti from `el`. */
+function communityBurst(el) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colours = ["#FFD60A", "#FF9F0A", "#FF375F", "#30D158", "#0A84FF", "#BF5AF2"];
+  const box = document.createElement("span");
+  box.className = "cm-burst";
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement("i");
+    const a = (Math.PI * 2 * i) / 18 + Math.random() * 0.4;
+    const d = 40 + Math.random() * 50;
+    p.style.cssText = `--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d - 20}px;--r:${Math.random() * 540 - 270}deg;background:${colours[i % colours.length]}`;
+    box.appendChild(p);
+  }
+  el.appendChild(box);
+  setTimeout(() => box.remove(), 1000);
+}
+
+/* A card clicked: its page opens, the card says thanks (every copy of it). */
+document.addEventListener("click", (e) => {
+  const card = e.target.closest("[data-community]");
+  if (!card) return;
+  const k = card.dataset.community;
+  invoke("plugin:opener|open_url", { url: COMMUNITY[k] }).catch((err) => toast(String(err), true));
+  const done = communityDone();
+  done[k] = true;
+  localStorage.setItem(COMMUNITY_DONE, JSON.stringify(done));
+  communityBurst(card);
+  document.querySelectorAll(`[data-community="${k}"]`).forEach((c) => {
+    c.classList.add("done");
+    c.querySelector("[data-sub]").textContent = tr("community.thanks");
+  });
+});
+
+communityAbout();
+window.addEventListener("langchange", communityAbout);

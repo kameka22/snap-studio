@@ -5857,6 +5857,113 @@ mark.ia-hit { background: color-mix(in srgb, var(--accent) 22%, transparent); co
 .snappy-send:disabled { opacity: 0.35; cursor: default; }
 .snappy-send.stop { background: var(--text); color: var(--content-bg); }
 
+/* ---------- Supporting Snap Studio (intros.js, community) ---------- */
+/* The fund's emblem: a yellow disc, its bulb shining, a dashed ring
+   turning around it, sparks twinkling. */
+.cm-emblem { position: relative; width: 92px; height: 92px; flex: none; display: grid; place-items: center; }
+.cm-disc {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FFF3A3 0%, #FFD60A 45%, #FFB300 100%);
+  box-shadow: 0 8px 22px rgba(255, 179, 0, 0.45), inset 0 -4px 8px rgba(176, 110, 0, 0.25);
+  animation: cm-float 3.2s ease-in-out infinite;
+}
+.cm-disc svg { width: 46px; height: 46px; overflow: visible; }
+.cm-disc .cm-glass { fill: #FFFBE0; stroke: #1D1D1F; stroke-width: 3; stroke-linejoin: round; }
+.cm-disc .cm-base { fill: #1D1D1F; }
+.cm-disc .cm-fil { fill: none; stroke: #FF9500; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cm-disc .cm-rays path { fill: none; stroke: #1D1D1F; stroke-width: 3; stroke-linecap: round; }
+.cm-disc .cm-rays { animation: cm-shine 1.6s ease-in-out infinite; transform-origin: 32px 32px; }
+.cm-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed color-mix(in srgb, #FFB300 70%, transparent); animation: cm-turn 14s linear infinite; }
+.cm-spark { position: absolute; width: 8px; height: 8px; background: #FFD60A; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: cm-twinkle 2.4s ease-in-out infinite; }
+.cm-spark.s1 { top: 2px; right: 8px; }
+.cm-spark.s2 { bottom: 8px; left: 0; width: 10px; height: 10px; background: #FF9F0A; animation-delay: 0.6s; }
+.cm-spark.s3 { top: 18px; left: -4px; width: 6px; height: 6px; background: #FF375F; animation-delay: 1.2s; }
+.cm-spark.s4 { bottom: 0; right: 2px; width: 7px; height: 7px; background: #0A84FF; animation-delay: 1.8s; }
+@keyframes cm-float { 50% { transform: translateY(-4px) rotate(-3deg); } }
+@keyframes cm-shine { 50% { opacity: 0.35; transform: scale(0.92); } }
+@keyframes cm-turn { to { transform: rotate(360deg); } }
+@keyframes cm-twinkle { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(90deg); } }
+/* The notice's step, its content centered in the card's height. */
+.nt-card .cm-step { justify-content: center; padding-bottom: 26px; }
+.w-step.on .cm-emblem { animation: w-icon-in 700ms cubic-bezier(0.2, 0.9, 0.25, 1.25); }
+.cm-kicker { background: color-mix(in srgb, #FFB300 20%, transparent); color: color-mix(in srgb, #B26B00 80%, var(--text)); }
+.cm-step h1 { background: linear-gradient(90deg, var(--text) 0%, var(--text) 40%, #FF9500 50%, var(--text) 60%, var(--text) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: cm-sheen 4s ease-in-out 600ms infinite; }
+@keyframes cm-sheen { from { background-position: 100% 0; } 60%, to { background-position: 0 0; } }
+
+/* The two things to do: big, coloured cards; done, a thanks. */
+.cm-cards { width: 100%; max-width: 470px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cm-card {
+  --c1: #1F2328;
+  --c2: #444C56;
+  --fg: #fff;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--c1), var(--c2));
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--c1) 35%, transparent);
+  transition: transform 180ms cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 180ms ease;
+}
+.cm-card.cm-star { border: 1px solid rgba(255, 255, 255, 0.14); }
+.cm-card.cm-forum { --c1: #FF9500; --c2: #FFC233; --fg: #1D1D1F; }
+.cm-card:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 8px 22px color-mix(in srgb, var(--c1) 45%, transparent); }
+.cm-card:active { transform: scale(0.97); }
+.cm-card:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
+.cm-ic { position: relative; flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--fg) 16%, transparent); }
+.cm-ic > svg { width: 21px; height: 21px; fill: currentColor; transition: transform 300ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+.cm-star .cm-ic > svg { fill: #FFD60A; }
+.cm-card:hover .cm-ic > svg { transform: rotate(-12deg) scale(1.18); }
+.cm-star:hover .cm-ic > svg { transform: rotate(72deg) scale(1.18); }
+.cm-ok { position: absolute; right: -5px; bottom: -5px; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; background: #30D158; box-shadow: 0 0 0 2px var(--c1); transform: scale(0); transition: transform 320ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+.cm-ok svg { width: 12px; height: 12px; fill: #fff; }
+.cm-card.done .cm-ok { transform: scale(1); }
+.cm-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cm-txt b { font-size: 13px; font-weight: 700; line-height: 1.2; }
+.cm-txt small { font-size: 11.5px; line-height: 1.3; opacity: 0.8; }
+.cm-go { align-self: flex-start; opacity: 0.6; font-size: 13px; transition: transform 180ms ease; }
+.cm-card:hover .cm-go { transform: translate(2px, -2px); opacity: 1; }
+.cm-vote { display: flex; align-items: center; gap: 7px; margin: 0; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, #0A84FF 12%, transparent); color: var(--text); font-size: 12px; font-weight: 500; }
+.cm-vote svg { width: 16px; height: 16px; flex: none; fill: #0A84FF; }
+
+/* Confetti, from the card clicked. */
+.cm-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
+.cm-burst i { position: absolute; width: 7px; height: 9px; border-radius: 2px; animation: cm-pop 900ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards; }
+@keyframes cm-pop { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--x), calc(var(--y) + 40px)) rotate(var(--r)); opacity: 0; } }
+
+/* Settings → About: the fund's card while it runs. */
+.cm-about { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0 0 18px; padding: 16px; border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, #FFD60A 14%, var(--card-bg)), var(--card-bg) 70%); border: 1px solid color-mix(in srgb, #FFB300 30%, var(--card-border)); }
+.cm-about:empty { display: none; }
+.cm-about-head { width: 100%; display: flex; align-items: center; gap: 14px; }
+.cm-about-head .cm-emblem { width: 64px; height: 64px; }
+.cm-about-head .cm-disc { width: 50px; height: 50px; }
+.cm-about-head .cm-disc svg { width: 32px; height: 32px; }
+.cm-about-head span { display: flex; flex-direction: column; gap: 3px; }
+.cm-about-head b { font-size: 15px; font-weight: 700; }
+.cm-about-head small { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+.cm-about .cm-cards { max-width: none; }
+.cm-about.cm-after { padding: 0; background: none; border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-disc, .cm-disc .cm-rays, .cm-ring, .cm-spark, .cm-step h1, /* The notice's step, its content centered in the card's height. */
+.nt-card .cm-step { justify-content: center; padding-bottom: 26px; }
+.w-step.on .cm-emblem { animation: none; }
+  .cm-spark { opacity: 0.8; }
+  .cm-card, .cm-ic > svg, .cm-ok { transition: none; }
+}
+
 /* ======================================================================
    macOS theme (macOS 26 Tahoe, Liquid Glass). Structure, not only colors:
    every rule below is scoped to :root[data-theme="macos"] (or to its
