@@ -827,6 +827,7 @@
   "prepare.menu.dup": "复制",
   "prepare.menu.dup_many": "复制 {n} 个对象",
   "prepare.menu.split": "拆分为对象",
+  "prepare.menu.combine": "合并 {n} 个对象",
   "prepare.menu.center": "在打印板上居中",
   "prepare.menu.reset_rot": "重置旋转",
   "prepare.menu.orient": "自动调整朝向",
@@ -1219,6 +1220,12 @@
   "prepare.split.done": {
     "other": "已拆分为 {n} 个对象"
   },
+  "prepare.combine": "合并为一个对象：所选对象成为同一对象的部件，各自保持位置和颜色",
+  "prepare.combine.short": "合并",
+  "prepare.combine.done": "已将 {n} 个对象合并为一个",
+  "prepare.combine.changed": "合并期间选择已更改：未合并任何对象",
+  "prepare.combine.err_colours": "这些对象合计使用超过 16 种颜色，无法合并",
+  "prepare.combine.err_heights": "这些对象的按高度换色不同，无法合并",
   "prepare.remove.short": "移除",
   "prepare.clear.short": "清空",
   "prepare.occupied.title": {

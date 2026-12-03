@@ -655,6 +655,107 @@ pub fn parts_by_head(name: &str, m: MeshData, head_of: impl Fn(u8) -> u8, mirror
         .collect()
 }
 
+// ------------------------------------------------------------ combining
+
+/// A model extruder of a combined object: its material and colour, as the
+/// project's filaments say them.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Filament {
+    /// Extruder number, from 1.
+    pub index: u8,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub color: Option<String>,
+}
+
+/// The folder of the objects made by combining others: generated models,
+/// kept while a plate or a print refers to them.
+pub fn combined_dir() -> std::path::PathBuf {
+    crate::util::data_dir().join("combined")
+}
+
+/// Combines plate objects into one, written as a multipart 3MF at `dst`.
+///
+/// Each source is placed as it is on the plate, so the parts keep their
+/// relative places, each resting where it rested. Its `extruder_map` gives
+/// each of its model extruders the combined object's (0 for extruder 1):
+/// its volumes and painting are renumbered to it. `filaments` become the
+/// project's, for the combined object's colours. Returns the object as the
+/// plate offers it, centered where the sources were.
+pub fn combine(sources: &[SceneItem], name: &str, filaments: &[Filament], dst: &Path) -> Result<PlateItem> {
+    if sources.len() < 2 {
+        return Err(anyhow!(crate::t!("err.no_part")));
+    }
+    let mut parts = Vec::new();
+    let mut total = 0;
+    for (k, it) in sources.iter().enumerate() {
+        let (mut m, _) = load(Path::new(&it.path), it.item, it.piece, FULL_BUDGET)?;
+        let label = if it.name.is_empty() { format!("object {}", k + 1) } else { it.name.clone() };
+        total += m.tris.len();
+        if m.truncated || total > FULL_BUDGET {
+            return Err(anyhow!(crate::t!("err.too_dense", name = label)));
+        }
+        place(&mut m.tris, it);
+        let head_of = |e: u8| -> u8 { it.extruder_map.get(e.saturating_sub(1) as usize).copied().unwrap_or(0).min(15) };
+        let mirrored = it.scale[0] * it.scale[1] * it.scale[2] < 0.0;
+        for mut p in parts_by_head(&label, m, head_of, mirrored) {
+            p.name = label.clone();
+            parts.push(p);
+        }
+    }
+    // Written aside, then moved: a file there is always a whole one.
+    let tmp = dst.with_extension("part");
+    let object = crate::write3mf::Object { name: name.to_string(), parts, settings: Vec::new() };
+    crate::write3mf::write_objects(&tmp, &[object])?;
+    if let Some(n) = filaments.iter().map(|f| f.index).max().filter(|n| *n > 0) {
+        let of = |i: u8| filaments.iter().find(|f| f.index == i);
+        let kinds: Vec<String> =
+            (1..=n).map(|i| of(i).map(|f| f.kind.clone()).filter(|k| !k.is_empty()).unwrap_or_else(|| "PLA".into())).collect();
+        let default = crate::render::DEFAULT_COLOR;
+        let default = format!("#{:02X}{:02X}{:02X}", default[0], default[1], default[2]);
+        let colours: Vec<String> = (1..=n)
+            .map(|i| of(i).and_then(|f| f.color.clone()).filter(|c| hex_rgb(c).is_some()).unwrap_or_else(|| default.clone()))
+            .collect();
+        let settings = serde_json::json!({ "filament_type": kinds, "filament_colour": colours });
+        crate::write3mf::append_entry(&tmp, PROJECT_SETTINGS, &serde_json::to_vec_pretty(&settings)?)?;
+    }
+    std::fs::rename(&tmp, dst)?;
+    items(dst)?.into_iter().next().ok_or_else(|| anyhow!(crate::t!("err.no_part")))
+}
+
+/// A new file in the combined objects' folder.
+pub fn new_combined_path() -> Result<std::path::PathBuf> {
+    let dir = combined_dir();
+    std::fs::create_dir_all(&dir)?;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(dir.join(format!("combined-{:x}-{n}.3mf", now.as_millis())))
+}
+
+/// Removes the combined objects nothing refers to any more: neither
+/// `keep` (the plate, the prints kept with theirs) nor a file younger than
+/// `grace` (one being made, or an Undo away in a window still open).
+pub fn prune_combined(dir: &Path, keep: &std::collections::HashSet<std::path::PathBuf>, grace: std::time::Duration) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for e in entries.flatten() {
+        let path = e.path();
+        let ours = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("combined-"));
+        if !ours || keep.contains(&path) {
+            continue;
+        }
+        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age >= grace);
+        if old && std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
 // ------------------------------------------------------------ orientation
 
 /// Convex hull of an object, in its own frame (the display mesh's): used to
@@ -1161,6 +1262,85 @@ mod tests {
         let paint = (0..24).map(|i| (i >= 12).then(|| crate::paint::whole(2).into())).collect();
         let part = crate::write3mf::Part { name: "two".into(), tris, extruder: 1, paint };
         crate::write3mf::write_multipart(dst, "two", &[part], &crate::mesh::Mat::IDENTITY).unwrap();
+    }
+
+    #[test]
+    fn objects_combine_into_one_multipart_object() {
+        let dir = std::env::temp_dir().join("snapstudio_combine");
+        std::fs::create_dir_all(&dir).unwrap();
+        let painted = dir.join("painted.3mf");
+        // Volume on extruder 4; painted 5, 2, split (3 3 3 6), and 0.
+        crate::mesh::testkit::painted_cube(&painted, &["2C", "8", "3C0C0C0C3", "0"], Some(4));
+        let two = dir.join("two.3mf");
+        two_cubes(&two);
+        let src = |path: &Path, pos: [f32; 2], rot: [f32; 3], scale: [f32; 3], map: Vec<u8>| SceneItem {
+            path: path.to_string_lossy().to_string(),
+            item: 0,
+            name: path.file_stem().unwrap().to_string_lossy().to_string(),
+            pos,
+            rot,
+            scale,
+            extruder_map: map,
+            piece: None,
+        };
+        let sources = [
+            // Its extruders kept: 1…6 → 1…6.
+            src(&painted, [100.0, 100.0], [0.0; 3], [1.0; 3], vec![0, 1, 2, 3, 4, 5]),
+            // Mirrored, turned: its extruder 2 shares another's number, taken to 7.
+            src(&two, [160.0, 100.0], [0.0, 0.0, 90.0], [-1.0, 1.0, 1.0], vec![0, 6]),
+        ];
+        let filaments = [
+            Filament { index: 1, kind: "PETG".into(), color: Some("#FF0000".into()) },
+            Filament { index: 7, kind: String::new(), color: None },
+        ];
+        let dst = dir.join("combined-test.3mf");
+        let item = combine(&sources, "Both", &filaments, &dst).unwrap();
+        assert!(!dst.with_extension("part").exists());
+        assert_eq!(item.name, "Both");
+        assert_eq!(item.triangles, 12 + 24);
+        assert_eq!(item.extruders, vec![1, 2, 3, 4, 5, 6, 7]);
+        // The painted cube spans 95…105 in X; the other, turned, 155…165,
+        // and 40 mm deep around Y = 100: the whole is centered between.
+        assert!((item.center[0] - 130.0).abs() < 1e-3 && (item.center[1] - 100.0).abs() < 1e-3, "{:?}", item.center);
+        assert!(
+            (item.size[0] - 70.0).abs() < 1e-3 && (item.size[1] - 40.0).abs() < 1e-3 && (item.size[2] - 10.0).abs() < 1e-3,
+            "{:?}",
+            item.size
+        );
+
+        let mut z = crate::model3mf::open(&dst).unwrap();
+        let fils = crate::model3mf::project_filaments(&mut z);
+        assert_eq!(fils.len(), 7);
+        assert_eq!((fils[0].kind.as_str(), fils[0].color.as_deref()), ("PETG", Some("#ff0000")));
+        assert_eq!((fils[6].kind.as_str(), fils[6].color.as_deref()), ("PLA", Some("#c4cad6")));
+        let m = crate::mesh::load_mesh(&mut z, usize::MAX).unwrap();
+        // The painted cube's painting, its numbers kept; the second's moved to 7.
+        assert_eq!(m.paint[0].as_deref(), Some("2C"));
+        assert_eq!(crate::paint::states(m.paint[2].as_deref().unwrap()), vec![3, 6]);
+        assert_eq!(m.paint[3].as_deref(), Some("0"));
+        assert!(m.paint[12..].iter().filter(|p| p.is_some()).all(|p| crate::paint::states(p.as_deref().unwrap()) == vec![7]));
+        // All rest on the plate.
+        let zmin = m.tris.iter().flat_map(|t| t.v).map(|v| v[2]).fold(f32::MAX, f32::min);
+        assert!(zmin.abs() < 1e-4);
+
+        // One object alone is nothing to combine.
+        assert!(combine(&sources[..1], "One", &[], &dir.join("combined-one.3mf")).is_err());
+    }
+
+    #[test]
+    fn combined_files_nothing_refers_to_are_removed() {
+        let dir = std::env::temp_dir().join("snapstudio_combine_prune");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (kept, gone, other) = (dir.join("combined-a.3mf"), dir.join("combined-b.3mf"), dir.join("mine.3mf"));
+        for f in [&kept, &gone, &other] {
+            std::fs::write(f, b"x").unwrap();
+        }
+        let keep = std::collections::HashSet::from([kept.clone()]);
+        // Too young: kept, whoever refers to it.
+        assert_eq!(prune_combined(&dir, &keep, std::time::Duration::from_secs(3600)), 0);
+        assert_eq!(prune_combined(&dir, &keep, std::time::Duration::ZERO), 1);
+        assert!(kept.exists() && !gone.exists() && other.exists());
     }
 
     #[test]

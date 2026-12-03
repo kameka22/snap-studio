@@ -13,6 +13,10 @@ with its packages for macOS, Windows and Linux. What comes next:
 
 ### Added
 - Add your own model library websites to Explore (#117).
+- **Combine objects in Prepare** (#116): select two objects or more and
+  choose Combine (toolbar or right-click) to make them one multipart object,
+  each part in its place with its colours, heads and painting. Undo brings
+  the originals back.
 - **Design with AI for free, with no key** (#120): Create now runs on
   OpenCode's free models by default. Snap Studio installs OpenCode itself, in
   one click, on macOS, Windows and Linux, for its own use only.

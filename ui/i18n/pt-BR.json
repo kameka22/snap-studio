@@ -850,6 +850,7 @@
   "prepare.menu.dup": "Duplicar",
   "prepare.menu.dup_many": "Duplicar {n} objetos",
   "prepare.menu.split": "Dividir em objetos",
+  "prepare.menu.combine": "Combinar {n} objetos",
   "prepare.menu.center": "Centralizar na placa",
   "prepare.menu.reset_rot": "Redefinir rotação",
   "prepare.menu.orient": "Orientação automática",
@@ -1255,6 +1256,12 @@
     "one": "Dividido em {n} objeto",
     "other": "Dividido em {n} objetos"
   },
+  "prepare.combine": "Combinar em um objeto: os objetos selecionados viram as partes de um só, cada uma no seu lugar com suas cores",
+  "prepare.combine.short": "Combinar",
+  "prepare.combine.done": "{n} objetos combinados em um",
+  "prepare.combine.changed": "A seleção mudou durante a combinação: nada foi combinado",
+  "prepare.combine.err_colours": "Juntos, estes objetos usam mais de 16 cores: não podem ser combinados",
+  "prepare.combine.err_heights": "Estes objetos têm trocas de cor por altura diferentes: não podem ser combinados",
   "prepare.remove.short": "Remover",
   "prepare.clear.short": "Limpar",
   "prepare.occupied.title": {

@@ -547,6 +547,49 @@ async fn plate_pieces(path: String, item: usize, piece: Option<usize>) -> Result
     tauri::async_runtime::spawn_blocking(move || plate::pieces(Path::new(&path), item, piece)).await.map_err(ui_err)?.map_err(ui_err)
 }
 
+/// A combined object: its model, generated in the app's data, and the
+/// object as the plate offers it.
+#[derive(Serialize)]
+struct Combined {
+    path: String,
+    item: plate::PlateItem,
+}
+
+/// Combines plate objects into one multipart object (Prepare's Combine).
+#[tauri::command]
+async fn plate_combine(sources: Vec<plate::SceneItem>, name: String, filaments: Vec<plate::Filament>) -> Result<Combined, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dst = plate::new_combined_path()?;
+        let item = plate::combine(&sources, &name, &filaments, &dst).inspect_err(|_| {
+            let _ = std::fs::remove_file(dst.with_extension("part"));
+        })?;
+        anyhow::Ok(Combined { path: dst.to_string_lossy().into_owned(), item })
+    })
+    .await
+    .map_err(ui_err)?
+    .map_err(ui_err)
+}
+
+/// Removes the combined objects neither the plate (`keep`) nor a print
+/// kept with its plate refers to any more.
+#[tauri::command]
+async fn plate_combined_prune(keep: Vec<String>) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut keep: std::collections::HashSet<std::path::PathBuf> = keep.into_iter().map(Into::into).collect();
+        for job in jobs::list() {
+            for o in job.profile.plate.as_ref().and_then(|p| p.as_array()).into_iter().flatten() {
+                if let Some(p) = o.get("path").and_then(|p| p.as_str()) {
+                    keep.insert(p.into());
+                }
+            }
+        }
+        // A day: Undo can still bring one back in a window left open.
+        plate::prune_combined(&plate::combined_dir(), &keep, std::time::Duration::from_secs(24 * 3600))
+    })
+    .await
+    .map_err(ui_err)
+}
+
 /// Auto-orientation (Orca's rules): one rotation per object.
 #[tauri::command]
 async fn plate_orient(items: Vec<plate::OrientItem>, process: Option<String>) -> Result<Vec<[[f64; 3]; 3]>, String> {
@@ -2348,6 +2391,8 @@ pub fn run() {
             plate_bed,
             plate_hull,
             plate_pieces,
+            plate_combine,
+            plate_combined_prune,
             plate_orient,
             plate_support_hint,
             plate_save,

@@ -827,6 +827,7 @@
   "prepare.menu.dup": "복제",
   "prepare.menu.dup_many": "객체 {n}개 복제",
   "prepare.menu.split": "객체로 분할",
+  "prepare.menu.combine": "객체 {n}개 결합",
   "prepare.menu.center": "플레이트 중앙에 배치",
   "prepare.menu.reset_rot": "회전 초기화",
   "prepare.menu.orient": "자동 방향 지정",
@@ -1219,6 +1220,12 @@
   "prepare.split.done": {
     "other": "객체 {n}개로 분할했습니다"
   },
+  "prepare.combine": "하나의 객체로 결합: 선택한 객체가 하나의 객체의 파트가 되며, 각각 위치와 색상을 유지합니다",
+  "prepare.combine.short": "결합",
+  "prepare.combine.done": "객체 {n}개를 하나로 결합했습니다",
+  "prepare.combine.changed": "결합하는 동안 선택이 바뀌어 아무것도 결합하지 않았습니다",
+  "prepare.combine.err_colours": "이 객체들은 합쳐서 16가지가 넘는 색상을 사용하므로 결합할 수 없습니다",
+  "prepare.combine.err_heights": "이 객체들은 높이별 색상 변경이 서로 달라 결합할 수 없습니다",
   "prepare.remove.short": "제거",
   "prepare.clear.short": "비우기",
   "prepare.occupied.title": {
