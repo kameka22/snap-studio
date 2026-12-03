@@ -11,77 +11,63 @@ with its packages for macOS, Windows and Linux. What comes next:
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-03
+
 ### Added
-- Add your own model library websites to Explore (#117).
+- **Design with AI for free, with no key** (#120): Create now runs on
+  OpenCode's free models by default. Snap Studio installs OpenCode itself, in
+  one click, on macOS, Windows and Linux, for its own use only.
+- **Other AI providers** (#120): OpenAI, Google (Gemini), Ollama's local
+  models, or any provider OpenCode supports, under Advanced options
+  (welcome) and Settings → AI. Sign-in opens the provider's page in the
+  sign-in window; an API key is only the last resort (Google takes a key;
+  Ollama needs no account, as soon as it runs on this computer). Each
+  OpenCode conversation can switch models, within its original provider,
+  from the chat. Anthropic (Claude) stays available through Claude Code.
+- **Provider logos**: in Settings → AI, in the conversations list instead of
+  the provider's tag, and in the chat's model picker.
 - **Combine objects in Prepare** (#116): select two objects or more and
   choose Combine (toolbar or right-click) to make them one multipart object,
   each part in its place with its colours, heads and painting. Undo brings
   the originals back.
+- **Your own model libraries in Explore** (#117): add a model site by its
+  name and address; it opens in a tab, can be pinned to the sidebar like
+  the others, and is edited or removed from its right-click menu.
 - **Support Snap Studio in Snapmaker's Innovation Fund** (#118): a one-time
   notice, until the fund's community vote closes, to star the project on
   GitHub and comment on its forum topic, with the vote's dates; the same
   card in Settings → About, then the two links once the fund is over.
-- **Design with AI for free, with no key** (#120): Create now runs on
-  OpenCode's free models by default. Snap Studio installs OpenCode itself, in
-  one click, on macOS, Windows and Linux, for its own use only.
-- **Other AI providers**: OpenAI, or any provider OpenCode supports, under
-  Advanced options (welcome) and Settings → AI. Sign-in opens the provider's
-  page in the sign-in window; an API key is only the last resort. Each
-  OpenCode conversation can switch models, within its original provider, from the chat.
-- **Google and Ollama providers** (#120): Google (Gemini) with an API key,
-  and Ollama's local models with no account, as soon as Ollama runs on this
-  computer.
-- **Provider logos**: in Settings → AI, in the conversations list instead of
-  the provider's tag, and in the chat's model picker.
 
 ### Changed
-- The sidebar shows up to four conversations and links to the full list (#119).
-- **The AI step of the welcome is simpler**: one line, the free mode ready
-  to go, and the checklist of what this computer still needs. Anthropic
-  (Claude) stays available as a provider, and those who already use Claude
-  keep their setup unchanged.
+- **The AI step of the welcome is simpler** (#120): one line, the free mode
+  ready to go, and the checklist of what this computer still needs.
+  Those who already use Claude keep their setup unchanged.
+- **What changed in the AI, said once after the update** (#120): those who
+  had the app before see a short notice at the first launch of this
+  version, with their current setup kept as it is and a button to change it
+  in Settings → AI. A new install sets it up in the welcome assistant.
+- **Settings → AI, reorganized around the provider** (#120): one card with
+  the provider, its own sign-in (Claude account, a provider's account
+  through OpenCode, none for the free mode) and what it needs, folded while
+  all is ready. A default model, taken from the provider's own, starts every
+  new conversation, whatever the module; each conversation can still change
+  its own. Claude's location and sandbox only show with Anthropic.
 - **Snappy answers with the provider chosen** (#120): the free models, or
   any provider through OpenCode, in the default model of Settings → AI. It
   keeps only the app's own tools and approvals; a new conversation starts
-  when the provider changes between Claude and OpenCode.
-- **What changed in the AI, said once after the update**: those who had
-  the app before see a short notice at the first launch of this version,
-  with their current setup kept as it is and a button to change it in
-  Settings → AI. A new install sets it up in the welcome assistant.
-- **Settings → AI, reorganized around the provider**: one card with the
-  provider, its own sign-in (Claude account, a provider's account through
-  OpenCode, none for the free mode) and what it needs, folded while all is
-  ready. A default model, taken from the provider's own, starts every new
-  conversation; each conversation can still change its own. Claude's
-  location and sandbox only show with Anthropic. With Claude, Snappy answers
-  with that default model too: the model chosen for Snappy before becomes
-  the default when none was chosen in Create, otherwise Create's last choice
-  becomes Snappy's.
-- **Choosing a model, the language pickers' way**: a few side by side, more
-  behind a button opening a list with search, in Settings, a new
+  when the provider changes between Claude and OpenCode. With Claude, the
+  model chosen for Snappy before becomes the default when none was chosen in
+  Create, otherwise Create's last choice becomes Snappy's.
+- **Choosing a model, the language pickers' way** (#120): a few side by
+  side, more behind a button opening a list with search, in Settings, a new
   conversation and the chat. The provider is chosen among cards that say
   what each one means.
-- **Each conversation says who answers it**: a badge in Create's list
+- **Each conversation says who answers it** (#120): a badge in Create's list
   (Claude, OpenAI, OpenCode…). A conversation keeps the provider it was
-  started with.
-
-### Fixed
-- **AI model selection** (#120): Keyboard focus returns after closing the
-  picker, and short model groups in Create support arrow-key navigation.
-- **OpenCode conversations** (#120): Apply the selected model before the
-  first message, and honor Stop while OpenCode is starting.
-- **OpenCode conversations that never answered** (#120): Snap Studio now
-  installs and speaks OpenCode 2.4.3. The model is chosen the way OpenCode 2
-  expects, a provider OpenCode keeps retrying is said in the chat instead of
-  leaving the dots running, tool names and files show again, and API keys
-  and provider sign-ins reach OpenCode 2's own credential store.
-- **Conversations on another provider than Claude** (#120): the chat, its
-  Stop button and the delete sheet no longer speak of Claude, and Snappy's
-  sign-in button opens the provider it really runs on. A message sent while
-  the previous one was still being prepared is no longer lost. Stop ends
-  a turn OpenCode no longer answers, an OpenCode closed for a new model no
-  longer ends the next turn, and the commands its shell started stop with
-  it. A session OpenCode cannot reopen is said in the chat.
+  started with. Where a conversation may run on another provider than
+  Claude, the app speaks of "the AI".
+- The sidebar shows up to four conversations, pinned ones first, and links
+  to the full list (#119).
 
 ## [0.21.0] — 2026-12-01
 
@@ -1000,7 +986,8 @@ with its packages for macOS, Windows and Linux. What comes next:
 - First public version: a 3MF browser with thumbnails, Prepare, built-in
   slicing, packages for macOS, Windows and Linux, automatic updates.
 
-[Unreleased]: https://github.com/kameka22/snap-studio/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/kameka22/snap-studio/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/kameka22/snap-studio/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/kameka22/snap-studio/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/kameka22/snap-studio/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/kameka22/snap-studio/compare/v0.18.0...v0.19.0

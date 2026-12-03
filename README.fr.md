@@ -35,7 +35,8 @@
   nouvelle couleur, et donnez une tour d'amorçage à chaque groupe de
   matériaux qui n'adhèrent pas entre eux.
 - **Concevoir avec l'IA** — décrivez une modification ou une nouvelle
-  pièce, ou partez de votre propre STL ou 3MF ; Claude la modélise, vous la
+  pièce, ou partez de votre propre STL ou 3MF ; l'IA la modélise,
+  gratuitement sans compte ou avec le fournisseur de votre choix, et vous la
   voyez prendre forme en 3D, version après version.
 - **En neuf langues** — français, anglais, allemand, espagnol, portugais
   du Brésil, italien, japonais, chinois simplifié et coréen.
@@ -68,6 +69,9 @@ l'app.
 - Pas de barre d'adresse : Précédent, Suivant et Recharger flottent sur
   la page. La pastille reste lisible sur un site clair ou sombre (claire
   sur fond sombre, sombre sur fond clair) et ne s'estompe plus.
+- Ajoutez vos propres bibliothèques de modèles par leur nom et leur
+  adresse : elles s'ouvrent en onglet comme les autres, et un clic droit les
+  modifie ou les retire.
 - Épinglez n'importe quel site dans la barre latérale, sous Snapmaker
   Space ; les favoris y sont aussi.
 - Un modèle téléchargé depuis un onglet va droit dans
@@ -103,6 +107,10 @@ Le plateau U1 comme dans Orca — puis découper.
   automatiquement, annuler.
 - Des objets peuvent être mis de côté hors du plateau (non découpés) et
   remis d'un clic.
+- **Combinez** deux objets ou plus en un seul objet en plusieurs parties
+  (barre d'outils ou clic droit), chaque partie à sa place avec ses
+  couleurs, ses têtes et sa peinture ; **Séparer** fait l'inverse, et
+  Annuler rend les objets d'origine.
 - Chaque objet liste ses couleurs, peintes comprises, et envoie chacune vers
   la tête de votre choix, montrée avec la couleur et la matière de sa bobine.
 - **Tour d'amorçage** : avec deux têtes ou plus, un
@@ -191,14 +199,18 @@ Des matériaux qui n'adhèrent pas entre eux sur un même plateau, sans tour d'a
 
 <img align="left" width="48%" hspace="12" src="docs/screenshots/ai-chat.png" alt="Une conversation IA" />
 
-Claude modifie une pièce ou en crée une à partir d'une description.
+L'IA modifie une pièce ou en crée une à partir d'une description : des
+modèles gratuits via OpenCode, sans compte, ou le fournisseur de votre choix
+(Claude, OpenAI, Google, les modèles locaux d'Ollama…).
 
 - Joignez vos propres modèles STL ou 3MF, au départ ou en cours de
-  conversation, pour que Claude les modifie ou s'en serve de base.
+  conversation, pour que l'IA les modifie ou s'en serve de base.
 - Une discussion avec aperçu 3D en direct, chaque version gardée.
 - Les résultats sont des 3MF multicolores, prêts à découper.
 - Les conversations se recherchent, s'épinglent, se renomment, se
-  dupliquent ; voir [Concevoir avec l'IA](#concevoir-avec-lia).
+  dupliquent ; chacune indique qui lui répond. La barre latérale garde les
+  quatre dernières, épinglées d'abord ; voir
+  [Concevoir avec l'IA](#concevoir-avec-lia).
 
 <br clear="both">
 
@@ -646,41 +658,83 @@ d'atelier. Ensuite, **l'app se met
 
 ## Concevoir avec l'IA
 
-L'IA utilise [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)
-avec votre compte Claude, soit dans un bac à sable, soit directement sur
+Créer et Snappy utilisent le fournisseur choisi dans l'assistant de
+bienvenue ou dans Réglages → IA :
+
+- **Mode gratuit**, par défaut : les modèles gratuits d'OpenCode, sans
+  compte ni clé d'API. Snap Studio télécharge et installe
+  [OpenCode](https://opencode.ai) pour son propre usage, en un clic, sous
+  macOS, Windows et Linux ; un OpenCode installé à la main est trouvé aussi.
+- **Un autre fournisseur via OpenCode**, dans les Options avancées :
+  OpenAI, Google (Gemini), Mistral, OpenRouter ou tout fournisseur
+  qu'OpenCode prend en charge. La connexion ouvre la page du fournisseur
+  quand il en a une ; une clé d'API n'est qu'un dernier recours (Google
+  demande une clé). Les modèles locaux d'**Ollama** ne demandent aucun
+  compte, dès qu'Ollama tourne sur cet ordinateur avec un modèle capable
+  d'utiliser des outils.
+- **Anthropic (Claude)**, via [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)
+  avec votre compte Claude, comme avant.
+
+Réglages → IA présente le fournisseur dans une carte, avec sa connexion et
+ce dont il a besoin, et un **modèle par défaut** pour toute nouvelle
+conversation, quel que soit le module ; une conversation peut toujours
+changer de modèle, chez son fournisseur. Une conversation de Créer
+garde le fournisseur avec lequel elle a commencé, signalé par un badge dans
+la liste.
+Si vous aviez l'app avant la 0.22, votre configuration reste telle quelle :
+un court message au premier lancement explique ce qui change.
+
+**Avec OpenCode**, l'IA tourne sur cet ordinateur, dans le dossier de la
+conversation. Snap Studio y fixe trois règles : elle y écrit ses fichiers
+sans demander ; une commande demande votre accord dans la discussion, à
+chaque fois ; récupérer une page web le demande aussi, sauf si vous avez
+choisi « Toujours autoriser », qu'OpenCode retient alors. Les outils de
+fichiers d'OpenCode sont réglés pour refuser tout ce qui est en dehors du
+dossier, et Snap Studio ne fixe pas de règle propre pour la recherche web
+d'OpenCode. Ce n'est pas un bac à sable : une commande que vous autorisez
+tourne avec vos droits.
+
+**Avec Claude**, elle tourne soit dans un bac à sable, soit directement sur
 votre ordinateur. Sous macOS et Linux, le bac à sable est **celui de Claude
 Code** (intégré) : Claude n'accède qu'au dossier de la conversation, ne lit
 rien d'autre dans votre dossier personnel et ses commandes n'ont pas de
 réseau. Un **conteneur (yolobox)** reste un choix dans Réglages → IA. Sous
-Windows, l'IA tourne sur cet ordinateur. L'assistant de bienvenue et
-Réglages → IA vérifient ce dont votre choix a besoin et indiquent comment
-installer ce qui manque ; un mode s'ouvre dès que tout est prêt.
+Windows, Claude tourne sur cet ordinateur.
 
-| | Bac à sable (intégré) | Conteneur (yolobox) | Cet ordinateur |
-|---|---|---|---|
-| Claude Code 2.1.286 ou plus récent, connecté | ✓ | ✓ | ✓ |
-| Python 3 avec `trimesh`, `manifold3d`, `numpy` | ✓ | | ✓ |
-| Linux : `bubblewrap` et `socat` | ✓ | | |
-| [yolobox](https://github.com/finbarr/yolobox) | | ✓ | |
-| Un moteur de conteneur démarré : Docker (ou OrbStack), Podman ou `container` d'Apple | | ✓ | |
+L'assistant de bienvenue et Réglages → IA vérifient ce dont votre choix a
+besoin et indiquent comment installer ce qui manque ; l'IA s'ouvre dès que
+tout est prêt.
+
+| | OpenCode | Claude : bac à sable (intégré) | Claude : conteneur (yolobox) | Claude : cet ordinateur |
+|---|---|---|---|---|
+| OpenCode (installé par Snap Studio) | ✓ | | | |
+| Le fournisseur connecté (sauf mode gratuit et Ollama) | ✓ | | | |
+| Claude Code 2.1.286 ou plus récent, connecté | | ✓ | ✓ | ✓ |
+| Python 3 avec `trimesh`, `manifold3d`, `numpy` | ✓ | ✓ | | ✓ |
+| Linux : `bubblewrap` et `socat` | | ✓ | | |
+| [yolobox](https://github.com/finbarr/yolobox) | | | ✓ | |
+| Un moteur de conteneur démarré : Docker (ou OrbStack), Podman ou `container` d'Apple | | | ✓ | |
 
 **Une conversation**, à partir d'un fichier (« Modifier avec l'IA » dans
 Fichiers) ou de zéro : décrivez ce que vous voulez — des idées sont
 proposées — ajoutez des images (croquis, photos) ou des modèles 3D (STL,
-3MF) que Claude modifie ou dont il part : déposés, collés ou choisis. Avec
+3MF) que l'IA modifie ou dont elle part : déposés, collés ou choisis. Avec
 un seul modèle, la conversation peut partir de lui, comme « Modifier avec
-l'IA ». Choisissez où elle tourne et le modèle Claude. L'aperçu 3D et la
-discussion sont côte à côte : chaque version exportée par Claude est gardée,
+l'IA ». Choisissez le modèle (et, avec Claude, où elle tourne). L'aperçu 3D
+et la discussion sont côte à côte : chaque version exportée par l'IA est
+gardée,
 mesurée (taille, poids, étanchéité) et peut être réaffichée ;
 **Enregistrer** met la version affichée dans vos fichiers, **Découper**
-l'envoie dans Préparer. **Arrêter Claude** (ou Échap) interrompt une
-réponse ; l'onglet **Terminal** montre la même session, en direct, comme le
-ferait un terminal.
+l'envoie dans Préparer. **Arrêter** (ou Échap) interrompt une réponse ;
+avec Claude, l'onglet **Terminal** montre la même session, en direct, comme
+le ferait un terminal.
 
 **La liste** des conversations : recherche, filtres, groupes par date,
-épingles, renommer, dupliquer (mêmes fichiers, nouvelle session Claude).
-**Supprimer** efface le dossier de la conversation et les fichiers de Claude
-pour cette session — jamais vos 3MF enregistrés, jamais une autre session.
+épingles, renommer, dupliquer (mêmes fichiers, nouvelle session d'IA).
+**Supprimer** efface le dossier de la conversation et, avec Claude, les
+fichiers de Claude pour cette session — jamais vos 3MF enregistrés, jamais
+une autre session. La barre latérale affiche les quatre dernières
+conversations, épinglées d'abord, et mène à la liste complète.
 
 ## Confidentialité
 
@@ -733,8 +787,11 @@ profils et les têtes sont ceux de la U1.
 
 **Qu'est-ce qui sort de mon ordinateur ?** Snap Studio échange avec GitHub
 (vérifier les mises à jour, télécharger le moteur), vos imprimantes sur le
-réseau local, les sites ouverts dans Explorer et, si vous utilisez l'IA,
-Anthropic par Claude Code. Les messages de Snappy y vont aussi, avec ce que
+réseau local, les sites ouverts dans Explorer et, si vous utilisez l'IA, le
+fournisseur d'IA choisi : les modèles gratuits d'OpenCode, OpenAI, Google,
+un autre fournisseur, ou Anthropic par Claude Code (avec Ollama, une
+conversation de Créer reste sur cet ordinateur, et les messages de Snappy
+aussi dès que Snappy utilise un modèle Ollama). Les messages de Snappy y vont aussi, avec ce que
 ses outils lisent dans l'app ; les numéros de série, adresses IP, noms
 d'hôte et chemins de fichiers en sont retirés avant, et une photo de la
 caméra ne part qu'avec votre accord. Il envoie aussi un signal anonyme au démarrage :
@@ -772,7 +829,7 @@ depuis le vide sélectionne avec un rectangle, ⇧-clic dans la liste
 sélectionne une plage.
 
 Dans la liste de l'IA : ⌘F rechercher, ↑ / ↓ et ⏎ ouvrir, F2 renommer,
-⌫ supprimer. Dans une conversation : ⌘⏎ envoyer, Échap arrêter Claude.
+⌫ supprimer. Dans une conversation : ⌘⏎ envoyer, Échap arrêter l'IA.
 
 Dans les fichiers d'une imprimante : ⏎ détail, Échap fermer, ⌘-clic
 (Ctrl-clic) ajoute ou retire un fichier, ⇧-clic choisit une plage ; dans le
@@ -790,7 +847,6 @@ chacun avec sa pull request (brouillons, validés ou en discussion) :
 | **Assistants de calibration** — PID des buses et du plateau, et input shaper, décalages entre têtes et mesure du débit guidés, dans Entretien et réglages | [#38](https://github.com/kameka22/snap-studio/pull/38) |
 | **Filaments** — l'inventaire de vos bobines (poids déduit après chaque impression, alerte de stock bas) et les bonnes affaires | [#19](https://github.com/kameka22/snap-studio/pull/19) |
 | **Bibliothèque de filaments** — la gestion complète des filaments : marques, types et couleurs, profils personnalisés et par bobine, liés aux bobines de la U1 (RFID) et utilisés dans Préparer ; périmètre à définir | [#79](https://github.com/kameka22/snap-studio/pull/79) |
-| **D'autres agents IA** — OpenCode à côté de Claude Code (OpenAI, Google, Mistral, modèles locaux…), un seul actif à la fois | [plan](docs/plans/ai-agents.md) |
 
 Les travaux en cours, ce qui reste à vérifier sur une vraie imprimante et les
 idées pour plus tard sont dans [`docs/plans/`](docs/plans/) (en anglais). Les

@@ -8,7 +8,7 @@ lists below.
 
 | Plan | Subject | State |
 |---|---|---|
-| [v0.21.md](v0.21.md) | 0.21.0: changelog, What's new, README, site, and the checks before publishing | Docs in [#115](https://github.com/kameka22/snap-studio/pull/115): version **0.21.0**, What's new `current` **0.21**, Snapmaker Orca 2.4.2 only, the rest as fixes. The release itself is published by `scripts/release.sh` |
+| [v0.22.md](v0.22.md) | 0.22.0: changelog, What's new, README, site, and the checks before publishing | Docs in this release pull request: version **0.22.0**, What's new `current` **0.22**: AI through OpenCode, Combine, custom libraries. The release itself is published by `scripts/release.sh` |
 
 ## In progress
 
@@ -29,8 +29,9 @@ lists below.
 | [gcode-preview-cut.md](gcode-preview-cut.md) | Long prints: the sliced preview stops part way up (3 M segment budget drops the top layers); keep every layer and simplify evenly instead | Merged in [#106](https://github.com/kameka22/snap-studio/pull/106), in 0.20.0 |
 | [hueforge-etape-2.md](hueforge-etape-2.md) | Colours by height, step 2: Prepare's « By height » mode, HueForge 3MF import, the file's settings in the slice sheet | Merged in [#103](https://github.com/kameka22/snap-studio/pull/103) (`2ee123d`), in 0.20.0; step 3 in [#104](https://github.com/kameka22/snap-studio/pull/104); checks on the U1 left |
 | [stl-in-files.md](stl-in-files.md) | Files library: list STL files with a rendered preview, details, Analyze and View in 3D; Prepare and print them like 3MF files | Merged in [#105](https://github.com/kameka22/snap-studio/pull/105) (`dd244f3`), in 0.20.0; checks in the app left |
-| [ai-agents.md](ai-agents.md) | OpenCode next to Claude Code, one agent active at a time | Written, postponed |
-| [ai-providers-opencode.md](ai-providers-opencode.md) | OpenAI, Gemini and Ollama through OpenCode, with sandbox feasibility gates | Analysis |
+| [ai-agents.md](ai-agents.md) | OpenCode next to Claude Code, one agent active at a time | Superseded by [ai-providers-opencode.md](ai-providers-opencode.md): both agents stay, chosen by provider |
+| [ai-providers-opencode.md](ai-providers-opencode.md) | OpenCode's free models by default, OpenAI, Google, Ollama and other providers through OpenCode (ACP); Anthropic on Claude Code | Merged in [#120](https://github.com/kameka22/snap-studio/pull/120), in 0.22.0; provider credential isolation, Ollama in the app and fresh installs on Windows and Linux to check |
+| [prepare-combine-objects.md](prepare-combine-objects.md) | Combine selected objects into one multipart object in Prepare, with Split beside it | Merged in [#116](https://github.com/kameka22/snap-studio/pull/116), in 0.22.0 |
 | [ai-builtin-sandbox.md](ai-builtin-sandbox.md) | Claude Code's built-in sandbox as the default sandbox on macOS and Linux; yolobox kept for those who use it | Written, draft PR [#62](https://github.com/kameka22/snap-studio/pull/62) |
 | [slice-basic-advanced.md](slice-basic-advanced.md) | Basic and Advanced levels for the slice sheet (title bar and Settings) | Written, draft PR |
 | [virtual-heads.md](virtual-heads.md) | Virtual heads: color mixing of two spools (Snapmaker Orca's Full Spectrum), one head token per color in Prepare | Written, draft PR |

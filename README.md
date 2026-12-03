@@ -33,8 +33,8 @@
 - **More colors than heads** — mix two spools into a new color, and give
   materials that do not bond with each other a prime tower each.
 - **Design with AI** — describe a change or a new part, or start from your
-  own STL or 3MF; Claude models it, you watch it take shape in 3D, version
-  by version.
+  own STL or 3MF; the AI models it, free with no account or with the
+  provider you prefer, and you watch it take shape in 3D, version by version.
 - **In nine languages** — English, French, German, Spanish, Brazilian
   Portuguese, Italian, Japanese, Simplified Chinese and Korean.
 
@@ -61,6 +61,8 @@ The Snapmaker ecosystem and the model sites you use, inside the app.
 - No address bar: Back, Forward and Reload float over the page. The pill
   stays readable on a light or a dark site (light on dark, dark on light)
   and no longer fades out.
+- Add your own model libraries by name and address: they open in a tab
+  like the others, and a right-click edits or removes them.
 - Pin any site to the sidebar, under Snapmaker Space; Favorites there too.
 - A model downloaded from any tab goes straight to [Prepare](#-prepare);
   other files land in [Files](#-files).
@@ -92,6 +94,9 @@ The U1 plate as in Orca — then slice.
 - Move, rotate, scale (per axis too) with sliders; duplicate, lay on face,
   auto-orient, auto-arrange, undo.
 - Objects can be set aside off the plate (not sliced) and put back in a click.
+- **Combine** two objects or more into one multipart object (toolbar or
+  right-click), each part in its place with its colors, heads and painting;
+  **Split** goes the other way, and Undo brings the originals back.
 - Each object lists its colors, painted ones included, and sends each to the
   head you pick, shown with its spool's color and material.
 - **Prime tower**: with two heads or more, a switch under the object list
@@ -168,13 +173,16 @@ Different materials that do not bond with each other on one plate, without a pri
 
 <img align="left" width="48%" hspace="12" src="docs/screenshots/ai-chat.png" alt="An AI conversation" />
 
-Claude modifies a part or creates one from a description.
+The AI modifies a part or creates one from a description: free models
+through OpenCode, with no account, or the provider you choose (Claude,
+OpenAI, Google, Ollama's local models…).
 
 - Attach your own STL or 3MF models, at the start or during a conversation,
-  for Claude to modify or build on.
+  for the AI to modify or build on.
 - A chat with a live 3D preview, every version kept.
 - Results are multicolor 3MF files that slice as they are.
-- Conversations can be searched, pinned, renamed, duplicated; see
+- Conversations can be searched, pinned, renamed, duplicated; each one shows
+  who answers it. The sidebar keeps the last four, pinned ones first; see
   [Design with AI](#design-with-ai).
 
 <br clear="both">
@@ -586,37 +594,73 @@ app updates itself** (on Linux, the AppImage).
 
 ## Design with AI
 
-The AI runs [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)
-with your Claude account, either in a sandbox or directly on your computer.
+Create and Snappy run on the provider chosen in the welcome assistant or in
+Settings → AI:
+
+- **Free mode**, the default: OpenCode's free models, with no account and
+  no API key. Snap Studio downloads and installs
+  [OpenCode](https://opencode.ai) for its own use, in one click, on macOS,
+  Windows and Linux; an OpenCode installed by hand is found too.
+- **Another provider through OpenCode**, under Advanced options: OpenAI,
+  Google (Gemini), Mistral, OpenRouter or any provider OpenCode supports.
+  Signing in opens the provider's page where it has one; an API key is only
+  the last resort (Google takes a key). **Ollama**'s local models need no
+  account, as soon as Ollama runs on this computer with a model that can use
+  tools.
+- **Anthropic (Claude)**, through [Claude Code](https://docs.claude.com/en/docs/claude-code/setup)
+  with your Claude account, as before.
+
+Settings → AI shows the provider in one card, with its sign-in and what it
+needs, and a **default model** for every new conversation, whatever the
+module; a conversation can still change its own model, within its provider.
+A Create conversation keeps the provider it was started with, shown by a
+badge in the list. If you had the app before 0.22, your setup is kept as it was: a
+short notice at the first launch says what changed.
+
+**With OpenCode**, the AI runs on this computer, in the conversation's
+folder. Snap Studio sets three rules: it writes its files there without
+asking; a command asks in the chat first, every time; fetching a web page
+asks too, unless you chose "Always allow", which OpenCode then remembers.
+OpenCode's file tools are set to refuse anything outside the folder, and
+Snap Studio sets no rule of its own for OpenCode's web search. It is not a
+sandbox: a command you allow runs with your rights.
+
+**With Claude**, it runs either in a sandbox or directly on your computer.
 On macOS and Linux the sandbox is **Claude Code's own** (built-in): Claude
 only reaches the conversation's folder, reads nothing else in your home
 folder and its commands have no network. A **container (yolobox)** remains
-a choice in Settings → AI. On Windows, the AI runs on this computer. The
-welcome assistant and Settings → AI check what your choice needs and say
-how to install what is missing; a mode opens once everything is ready.
+a choice in Settings → AI. On Windows, Claude runs on this computer.
 
-| | Sandbox (built-in) | Container (yolobox) | This computer |
-|---|---|---|---|
-| Claude Code 2.1.286 or later, signed in | ✓ | ✓ | ✓ |
-| Python 3 with `trimesh`, `manifold3d`, `numpy` | ✓ | | ✓ |
-| Linux: `bubblewrap` and `socat` | ✓ | | |
-| [yolobox](https://github.com/finbarr/yolobox) | | ✓ | |
-| A running container engine: Docker (or OrbStack), Podman, or Apple `container` | | ✓ | |
+The welcome assistant and Settings → AI check what your choice needs and say
+how to install what is missing; the AI opens once everything is ready.
+
+| | OpenCode | Claude: sandbox (built-in) | Claude: container (yolobox) | Claude: this computer |
+|---|---|---|---|---|
+| OpenCode (installed by Snap Studio) | ✓ | | | |
+| The provider signed in (not for the free mode or Ollama) | ✓ | | | |
+| Claude Code 2.1.286 or later, signed in | | ✓ | ✓ | ✓ |
+| Python 3 with `trimesh`, `manifold3d`, `numpy` | ✓ | ✓ | | ✓ |
+| Linux: `bubblewrap` and `socat` | | ✓ | | |
+| [yolobox](https://github.com/finbarr/yolobox) | | | ✓ | |
+| A running container engine: Docker (or OrbStack), Podman, or Apple `container` | | | ✓ | |
 
 **A conversation**, from a file ("Edit with AI" in Files) or from scratch:
 describe what you want — ideas are offered — add images (sketches,
-photos) or 3D models (STL, 3MF) for Claude to modify or build on: dropped,
+photos) or 3D models (STL, 3MF) for the AI to modify or build on: dropped,
 pasted or chosen. With a single model, the conversation can start from it,
-as "Edit with AI" does. Choose where it runs and the Claude model. The 3D preview and the chat sit side by side: every version
-Claude exports is kept, measured (size, weight, watertight) and can be shown
-again; **Save** puts the version shown in your files, **Slice** sends it to
-Prepare. **Stop Claude** (or Esc) interrupts an answer; the **Terminal** tab
-shows the same session as a terminal does, live.
+as "Edit with AI" does. Choose the model (and, with Claude, where it runs).
+The 3D preview and the chat sit side by side: every version the AI exports
+is kept, measured (size, weight, watertight) and can be shown again;
+**Save** puts the version shown in your files, **Slice** sends it to
+Prepare. **Stop** (or Esc) interrupts an answer; with Claude, the
+**Terminal** tab shows the same session as a terminal does, live.
 
 **The list** of conversations: search, filters, groups by date, pins,
-rename, duplicate (same files, a fresh Claude session). **Delete** removes the
-conversation's folder and Claude's own files for that session — never your
-saved 3MF files, never another session.
+rename, duplicate (same files, a fresh AI session). **Delete** removes the
+conversation's folder and, with Claude, Claude's own files for that
+session — never your saved 3MF files, never another session. The sidebar
+shows the last four conversations, pinned ones first, and links to the full
+list.
 
 ## Privacy
 
@@ -664,8 +708,11 @@ U1's.
 
 **What leaves my computer?** Snap Studio talks to GitHub (to check for
 updates and download the engine), to your printers on the local network, to
-the sites you open in Explore, and — if you use the AI — to Anthropic
-through Claude Code. Snappy's messages go there too, with what its tools
+the sites you open in Explore, and — if you use the AI — to the AI
+provider you chose: OpenCode's free models, OpenAI, Google, another
+provider, or Anthropic through Claude Code (with Ollama, a Create
+conversation stays on this computer, and so do Snappy's messages once Snappy
+uses an Ollama model). Snappy's messages go there too, with what its tools
 read in the app; printer serial numbers, IP addresses, hostnames and file
 paths are filtered out first, and a camera picture leaves only after you
 allow it. It also sends one anonymous signal at start: see
@@ -699,7 +746,7 @@ In Prepare: R rotate, F lay on face, Q orient (⇧Q: all), A arrange,
 spot selects with a rectangle, ⇧-click in the list selects a range.
 
 In the AI list: ⌘F search, ↑ / ↓ and ⏎ open, F2 rename, ⌫ delete. In a
-conversation: ⌘⏎ send, Esc stop Claude.
+conversation: ⌘⏎ send, Esc stop the AI.
 
 In a printer's files: ⏎ details, Esc close, ⌘-click (Ctrl-click) adds or
 removes a file, ⇧-click picks a range; in the player: ← / → previous /
@@ -717,7 +764,6 @@ with its pull request (drafts, approved or under discussion):
 | **Calibration assistants** — PID of nozzles and bed, and guided input shaper, offsets between heads and flow measurement, in Care & Tuning | [#38](https://github.com/kameka22/snap-studio/pull/38) |
 | **Filaments** — your spool inventory (weight deducted after each print, low-stock alert) and filament deals | [#19](https://github.com/kameka22/snap-studio/pull/19) |
 | **Filament library** — complete filament management: brands, types and colors, custom and per-spool profiles, linked to the U1's spools (RFID) and used in Prepare; scope to define | [#79](https://github.com/kameka22/snap-studio/pull/79) |
-| **More AI agents** — OpenCode next to Claude Code (OpenAI, Google, Mistral, local models…), one active at a time | [plan](docs/plans/ai-agents.md) |
 
 Work in progress, what remains to check on a real printer and ideas for later
 live in [`docs/plans/`](docs/plans/). Ideas are welcome in the
