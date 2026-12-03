@@ -1,17 +1,41 @@
 {
-  "version": "0.21",
+  "version": "0.22",
   "highlights": [
     {
-      "id": "orca-2-4-2",
-      "en": "Snapmaker Orca 2.4.2",
-      "fr": "Snapmaker Orca 2.4.2",
-      "de": "Snapmaker Orca 2.4.2",
-      "es": "Snapmaker Orca 2.4.2",
-      "pt-BR": "Snapmaker Orca 2.4.2",
-      "it": "Snapmaker Orca 2.4.2",
-      "ja": "Snapmaker Orca 2.4.2",
-      "zh-Hans": "Snapmaker Orca 2.4.2",
-      "ko": "Snapmaker Orca 2.4.2"
+      "id": "ai-providers",
+      "en": "Free AI, your choice",
+      "fr": "IA gratuite, au choix",
+      "de": "KI gratis, nach Wahl",
+      "es": "IA gratis, a tu elección",
+      "pt-BR": "IA grátis, à sua escolha",
+      "it": "IA gratuita, a scelta",
+      "ja": "無料AI・選べるプロバイダー",
+      "zh-Hans": "免费 AI，自选服务商",
+      "ko": "무료 AI, 원하는 제공자"
+    },
+    {
+      "id": "combine-objects",
+      "en": "Combine objects",
+      "fr": "Combiner des objets",
+      "de": "Objekte kombinieren",
+      "es": "Combinar objetos",
+      "pt-BR": "Combinar objetos",
+      "it": "Combina oggetti",
+      "ja": "オブジェクトを結合",
+      "zh-Hans": "合并对象",
+      "ko": "객체 합치기"
+    },
+    {
+      "id": "custom-libraries",
+      "en": "Your own libraries",
+      "fr": "Vos bibliothèques",
+      "de": "Eigene Bibliotheken",
+      "es": "Tus bibliotecas",
+      "pt-BR": "Suas bibliotecas",
+      "it": "Le tue librerie",
+      "ja": "自分のライブラリ",
+      "zh-Hans": "自定义模型库",
+      "ko": "나만의 라이브러리"
     }
   ]
 }

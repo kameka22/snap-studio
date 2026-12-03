@@ -157,13 +157,18 @@ src-tauri/src/
   library.rs      Explore: sites, tabs (native views), floating navigation, favicons
   favorites.rs    favorites
   ia.rs pty.rs    AI conversations, terminal   slicers.rs    installed slicers
-  ia_tools/       what Claude gets in each workspace: mf.py (3MF), export.py,
+  ia_tools/       what the AI gets in each workspace: mf.py (3MF), export.py,
                   measure.py, the export-3mf skill
   chat.rs         AI chat view: Claude Code in stream-json mode, log, attachments
+  opencode.rs     OpenCode over ACP: conversations and Snappy for every provider
+                  but Anthropic, permissions, models, sign-ins and keys
+  opencode_install.rs  OpenCode (pinned version) downloaded, verified and
+                  installed by the app for its own use
   ia_attach.rs    files attached to an AI message: checks (type, size, mesh),
                   STL/3MF models copied into the workspace's sources/ as 3MF
   auth.rs         Claude sign-in: sandbox token (Keychain), checks, sign-in terminal
-  setup.rs        what the AI needs, per mode (Claude Code, engines, Python)
+  setup.rs        what the AI needs, per mode (Claude Code, engines, Python;
+                  OpenCode's own checks are in opencode_install.rs)
   menu.rs         native menus                 migrate.rs    3MF Studio carry-over
   update.rs       updates (GitHub, signature, installation)
   discover.rs     printer discovery on the network (mDNS)

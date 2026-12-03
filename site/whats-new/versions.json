@@ -1,67 +1,192 @@
 {
-  "current": "0.21",
+  "current": "0.22",
   "versions": [
     {
-      "version": "0.21",
+      "version": "0.22",
       "tagline": {
-        "en": "The Snapmaker Orca 2.4.2 engine, with a prime tower that keeps each material apart, and a few fixes.",
-        "fr": "Le moteur Snapmaker Orca 2.4.2, avec une tour d’amorçage qui sépare chaque matériau, et quelques corrections."
+        "en": "AI for free, or with the provider you prefer; Combine in Prepare; and your own model libraries in Explore.",
+        "fr": "L’IA gratuite, ou avec le fournisseur de votre choix ; Combiner dans Préparer ; et vos propres bibliothèques de modèles dans Explorer."
       },
       "summary": {
-        "en": "Snapmaker Orca 2.4.2",
-        "fr": "Snapmaker Orca 2.4.2"
+        "en": "Free AI and your choice of provider, Combine, your own libraries",
+        "fr": "L’IA gratuite et au choix, Combiner, vos bibliothèques"
       },
       "features": [
         {
-          "id": "orca-2-4-2",
-          "icon": "prepare",
-          "color": "#0a84ff",
-          "edge": "linear-gradient(90deg, #0a84ff, #64d2ff 50%, #30d158)",
-          "image": "../assets/slicing.webp",
+          "id": "ai-providers",
+          "icon": "create",
+          "color": "#bf5af2",
+          "edge": "linear-gradient(90deg, #bf5af2, #ff375f 50%, #ff9f0a)",
+          "image": "../assets/ai-chat.webp",
           "tag": {
-            "en": "Slicing",
-            "fr": "Découpe"
+            "en": "Create",
+            "fr": "Créer"
           },
           "chip": {
-            "en": "Snapmaker Orca 2.4.2",
-            "fr": "Snapmaker Orca 2.4.2",
-            "de": "Snapmaker Orca 2.4.2",
-            "es": "Snapmaker Orca 2.4.2",
-            "pt-BR": "Snapmaker Orca 2.4.2",
-            "it": "Snapmaker Orca 2.4.2",
-            "ja": "Snapmaker Orca 2.4.2",
-            "zh-Hans": "Snapmaker Orca 2.4.2",
-            "ko": "Snapmaker Orca 2.4.2"
+            "en": "Free AI, your choice",
+            "fr": "IA gratuite, au choix",
+            "de": "KI gratis, nach Wahl",
+            "es": "IA gratis, a tu elección",
+            "pt-BR": "IA grátis, à sua escolha",
+            "it": "IA gratuita, a scelta",
+            "ja": "無料AI・選べるプロバイダー",
+            "zh-Hans": "免费 AI，自选服务商",
+            "ko": "무료 AI, 원하는 제공자"
           },
           "title": {
-            "en": "Slicing with Snapmaker Orca 2.4.2",
-            "fr": "La découpe avec Snapmaker Orca 2.4.2"
+            "en": "AI for free, or with the provider you prefer",
+            "fr": "L’IA gratuite, ou avec le fournisseur de votre choix"
           },
           "text": {
-            "en": "The built-in engine moves to Snapmaker Orca 2.4.2, downloaded on its own. Its prime tower gives each kind of material its own block, and materials that don’t bond never touch: Prepare’s tower follows its new size and place. Bridges, supports and the U1’s filament profiles follow Snapmaker’s new defaults, with new filaments (PLA Starlight, Gradient and Marble, Nylon, PETG…), and the engine’s new settings join the slice sheet. A filament picked under its former name is found under its new one.",
-            "fr": "Le moteur intégré passe à Snapmaker Orca 2.4.2, téléchargé tout seul. Sa tour d’amorçage donne à chaque type de matériau son propre bloc, et les matériaux qui n’adhèrent pas ne se touchent jamais : la tour de Préparer suit sa nouvelle taille et sa nouvelle place. Les ponts, les supports et les profils de filament du U1 suivent les nouveaux réglages par défaut de Snapmaker, avec de nouveaux filaments (PLA Starlight, Gradient et Marble, Nylon, PETG…), et les nouveaux réglages du moteur arrivent dans la fiche de découpe. Un filament choisi sous son ancien nom est retrouvé sous le nouveau."
+            "en": "Create and Snappy now also run through OpenCode: its free models work out of the box, with no account and no API key, and Snap Studio installs OpenCode itself in one click, on macOS, Windows and Linux. Prefer another provider? OpenAI, Google, Ollama’s local models, Mistral, OpenRouter and more, signed in from the app. Claude stays available through Claude Code, as before. Settings → AI is reorganized around the provider and a default model; each conversation shows who answers it and keeps its provider. If you already had the app, your setup stays as it was: a short notice says what changed.",
+            "fr": "Créer et Snappy fonctionnent désormais aussi avec OpenCode : ses modèles gratuits marchent tout de suite, sans compte ni clé d’API, et Snap Studio installe OpenCode lui-même en un clic, sur macOS, Windows et Linux. Vous préférez un autre fournisseur ? OpenAI, Google, les modèles locaux d’Ollama, Mistral, OpenRouter et d’autres, connectés depuis l’app. Claude reste disponible via Claude Code, comme avant. Réglages → IA est réorganisé autour du fournisseur et d’un modèle par défaut ; chaque conversation affiche qui lui répond et garde son fournisseur. Si vous aviez déjà l’app, votre configuration reste telle quelle : un court message explique ce qui change."
           },
           "alt": {
-            "en": "The slice sheet, with the printer, plate, quality, adjustments and the U1’s four heads.",
-            "fr": "La fiche de découpe, avec l’imprimante, le plateau, la qualité, les réglages et les quatre têtes du U1."
+            "en": "An AI conversation in Create: the chat beside a live 3D preview of the part.",
+            "fr": "Une conversation IA dans Créer : la discussion à côté d’un aperçu 3D en direct de la pièce."
+          }
+        },
+        {
+          "id": "combine-objects",
+          "icon": "prepare",
+          "color": "#ff9f0a",
+          "edge": "linear-gradient(90deg, #ff9f0a, #ffd60a 50%, #30d158)",
+          "image": "../assets/prepare.webp",
+          "tag": {
+            "en": "Prepare",
+            "fr": "Préparer"
+          },
+          "chip": {
+            "en": "Combine objects",
+            "fr": "Combiner des objets",
+            "de": "Objekte kombinieren",
+            "es": "Combinar objetos",
+            "pt-BR": "Combinar objetos",
+            "it": "Combina oggetti",
+            "ja": "オブジェクトを結合",
+            "zh-Hans": "合并对象",
+            "ko": "객체 합치기"
+          },
+          "title": {
+            "en": "Combine objects into one",
+            "fr": "Combiner des objets en un seul"
+          },
+          "text": {
+            "en": "Select two objects or more and choose Combine, in the toolbar or on a right-click: they become one multipart object, each part in its place with its colours, heads and painting. Move, turn or duplicate it as one. Undo brings the originals back, and Split still goes the other way.",
+            "fr": "Sélectionnez deux objets ou plus et choisissez Combiner, dans la barre d’outils ou d’un clic droit : ils deviennent un seul objet en plusieurs parties, chacune à sa place avec ses couleurs, ses têtes et sa peinture. Déplacez-le, tournez-le ou dupliquez-le d’un bloc. Annuler rend les objets d’origine, et Séparer fait toujours l’inverse."
+          },
+          "alt": {
+            "en": "Prepare: a model on the U1 plate, each colour sent to its head.",
+            "fr": "Préparer : un modèle sur le plateau du U1, chaque couleur envoyée à sa tête."
+          }
+        },
+        {
+          "id": "custom-libraries",
+          "icon": "explore",
+          "color": "#30d158",
+          "edge": "linear-gradient(90deg, #30d158, #64d2ff 50%, #0a84ff)",
+          "image": "../assets/library.webp",
+          "tag": {
+            "en": "Explore",
+            "fr": "Explorer"
+          },
+          "chip": {
+            "en": "Your own libraries",
+            "fr": "Vos bibliothèques",
+            "de": "Eigene Bibliotheken",
+            "es": "Tus bibliotecas",
+            "pt-BR": "Suas bibliotecas",
+            "it": "Le tue librerie",
+            "ja": "自分のライブラリ",
+            "zh-Hans": "自定义模型库",
+            "ko": "나만의 라이브러리"
+          },
+          "title": {
+            "en": "Your own model libraries in Explore",
+            "fr": "Vos propres bibliothèques de modèles dans Explorer"
+          },
+          "text": {
+            "en": "Next to the eight built-in libraries, add the model site you use by its address, with a name if you like. It opens in a tab like the others, can be pinned to the sidebar, and a right-click edits or removes it.",
+            "fr": "À côté des huit bibliothèques intégrées, ajoutez le site de modèles que vous utilisez par son adresse, avec un nom si vous voulez. Il s’ouvre en onglet comme les autres, peut être épinglé dans la barre latérale, et un clic droit le modifie ou le retire."
+          },
+          "alt": {
+            "en": "Explore’s home: Snapmaker Space, Store, Wiki, Forum, Account and the model libraries.",
+            "fr": "L’accueil d’Explorer : Snapmaker Space, Store, Wiki, Forum, Compte et les bibliothèques de modèles."
           }
         }
       ],
       "small": [
         {
-          "icon": "check",
-          "color": "#30d158",
+          "icon": "tabs",
+          "color": "#64d2ff",
+          "title": {
+            "en": "A tidier sidebar",
+            "fr": "Une barre latérale plus nette"
+          },
+          "text": {
+            "en": "The sidebar shows up to four AI conversations, pinned ones first, then the most recent, with a link to the full list.",
+            "fr": "La barre latérale affiche jusqu’à quatre conversations IA, les épinglées d’abord, puis les plus récentes, avec un lien vers la liste complète."
+          }
+        },
+        {
+          "icon": "sparkle",
+          "color": "#ffd60a",
+          "title": {
+            "en": "Give Snap Studio a boost",
+            "fr": "Un coup de pouce à Snap Studio"
+          },
+          "text": {
+            "en": "Snap Studio is competing in Snapmaker’s Innovation Fund. A one-time card, also in Settings → About, invites you to star the project on GitHub and say a word on its forum topic during the community vote.",
+            "fr": "Snap Studio participe à l’Innovation Fund de Snapmaker. Une carte affichée une seule fois, aussi dans Réglages → À propos, vous invite à mettre une étoile au projet sur GitHub et à laisser un mot sur son sujet du forum pendant le vote de la communauté."
+          }
+        }
+      ],
+      "date": "2026-12-03"
+    },
+    {
+      "version": "0.21",
+      "date": "2026-12-01",
+      "summary": {
+        "en": "Snapmaker Orca 2.4.2",
+        "fr": "Snapmaker Orca 2.4.2"
+      },
+      "image": "../assets/slicing.webp",
+      "alt": {
+        "en": "The slice sheet, with the printer, plate, quality, adjustments and the U1’s four heads.",
+        "fr": "La fiche de découpe, avec l’imprimante, le plateau, la qualité, les réglages et les quatre têtes du U1."
+      },
+      "highlights": [
+        {
+          "title": {
+            "en": "Snapmaker Orca 2.4.2",
+            "fr": "Snapmaker Orca 2.4.2"
+          },
+          "text": {
+            "en": "the built-in engine moves up, downloaded on its own, with Snapmaker’s new defaults for bridges, supports and the U1’s filament profiles, and its new settings in the slice sheet.",
+            "fr": "le moteur intégré passe à la nouvelle version, téléchargée toute seule, avec les nouveaux réglages par défaut de Snapmaker pour les ponts, les supports et les profils de filament du U1, et ses nouveaux réglages dans la fiche de découpe."
+          }
+        },
+        {
+          "title": {
+            "en": "A prime tower that keeps materials apart",
+            "fr": "Une tour d’amorçage qui sépare les matériaux"
+          },
+          "text": {
+            "en": "each kind of material gets its own block, and materials that don’t bond never touch; Prepare’s tower follows its new size and place.",
+            "fr": "chaque type de matériau a son propre bloc, et les matériaux qui n’adhèrent pas ne se touchent jamais ; la tour de Préparer suit sa nouvelle taille et sa nouvelle place."
+          }
+        },
+        {
           "title": {
             "en": "Fixes",
             "fr": "Corrections"
           },
           "text": {
-            "en": "An object whose model file was moved or deleted says so, with a button that takes it off the plate; the message stays as long as such an object is on the plate. The sliced preview counts its layers right with the engine’s new start G-code. The download table says that slicing on Linux needs Ubuntu 24.04, Debian 13 or newer.",
-            "fr": "Un objet dont le fichier a été déplacé ou supprimé le signale, avec un bouton qui le retire du plateau ; le message reste tant qu’un tel objet est sur le plateau. L’aperçu de découpe compte bien ses couches avec le nouveau G-code de départ du moteur. Le tableau des téléchargements indique que la découpe sous Linux demande Ubuntu 24.04, Debian 13 ou plus récent."
+            "en": "an object whose model file is gone says so, with a button to take it off the plate; the preview counts its layers right; the Linux requirement for slicing is in the download table.",
+            "fr": "un objet dont le fichier a disparu le signale, avec un bouton pour le retirer du plateau ; l’aperçu compte bien ses couches ; la configuration Linux requise pour la découpe figure dans le tableau des téléchargements."
           }
         }
-      ],
-      "date": "2026-12-01"
+      ]
     },
     {
       "version": "0.20",
