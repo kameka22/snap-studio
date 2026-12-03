@@ -152,7 +152,13 @@ pub async fn ollama_models() -> Vec<String> {
     for name in ollama_tag_names(&tags) {
         let client = client.clone();
         shows.spawn(async move {
-            let show = client.post(format!("{OLLAMA}/api/show")).json(&json!({ "model": name })).send().await.and_then(|r| r.error_for_status()).ok()?;
+            let show = client
+                .post(format!("{OLLAMA}/api/show"))
+                .json(&json!({ "model": name }))
+                .send()
+                .await
+                .and_then(|r| r.error_for_status())
+                .ok()?;
             ollama_usable(&show.json::<Value>().await.ok()?).then(|| format!("ollama/{name}"))
         });
     }
@@ -817,7 +823,8 @@ fn work(sess: Arc<Session>, spec: Spec, prompts: Receiver<String>, listener: Lis
     // OpenCode 2 chooses the model as one of the session's options. It finds
     // Ollama's models in the background, maybe not yet: asked again then
     // (its own retry reloads the catalog without waiting for them).
-    let select = || sess.call("session/set_config_option", json!({ "sessionId": sid, "configId": "model", "value": spec.model }), SETUP_TIMEOUT);
+    let select =
+        || sess.call("session/set_config_option", json!({ "sessionId": sid, "configId": "model", "value": spec.model }), SETUP_TIMEOUT);
     let mut set = select();
     for _ in 0..if is_ollama(&spec.model) { OLLAMA_SELECT_TRIES } else { 0 } {
         if set.is_ok() {
@@ -1021,10 +1028,10 @@ mod tests {
         assert!(!ollama_usable(&json!({ "capabilities": ["embedding"] })));
         assert!(!ollama_usable(&json!({})));
         // OpenCode's own Ollama models (tools or not) give way to ours.
-        let merged = merge_models(vec!["opencode/big-pickle".into(), "ollama/gemma:2b".into()], vec!["ollama/qwen3:8b".into(), "ollama/a:1".into()]);
+        let merged =
+            merge_models(vec!["opencode/big-pickle".into(), "ollama/gemma:2b".into()], vec!["ollama/qwen3:8b".into(), "ollama/a:1".into()]);
         assert_eq!(merged, vec!["ollama/a:1", "ollama/qwen3:8b", "opencode/big-pickle"]);
     }
-
 
     #[test]
     fn a_key_is_imported_as_opencode_exports_it() {
