@@ -618,12 +618,12 @@ badge in the list. If you had the app before 0.22, your setup is kept as it was:
 short notice at the first launch says what changed.
 
 **With OpenCode**, the AI runs on this computer, in the conversation's
-folder: it writes its files there without asking, OpenCode's file tools are
-refused anything outside it, and each command or web page it fetches asks in
-the chat first. Snap Studio sets no rule of its own for OpenCode's web
-search. A command is allowed one at a time; for the other tools, "Always
-allow" lasts as OpenCode keeps it. It is not a sandbox: a command you allow
-runs with your rights.
+folder. Snap Studio sets three rules: it writes its files there without
+asking; a command asks in the chat first, every time; fetching a web page
+asks too, unless you chose "Always allow", which OpenCode then remembers.
+OpenCode's file tools are set to refuse anything outside the folder, and
+Snap Studio sets no rule of its own for OpenCode's web search. It is not a
+sandbox: a command you allow runs with your rights.
 
 **With Claude**, it runs either in a sandbox or directly on your computer.
 On macOS and Linux the sandbox is **Claude Code's own** (built-in): Claude

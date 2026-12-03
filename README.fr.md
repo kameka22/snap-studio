@@ -685,13 +685,14 @@ Si vous aviez l'app avant la 0.22, votre configuration reste telle quelle :
 un court message au premier lancement explique ce qui change.
 
 **Avec OpenCode**, l'IA tourne sur cet ordinateur, dans le dossier de la
-conversation : elle y écrit ses fichiers sans demander, les outils de
-fichiers d'OpenCode n'ont accès à rien en dehors, et chaque commande ou
-page web qu'elle récupère demande d'abord votre accord dans la discussion.
-Snap Studio ne fixe pas de règle propre pour la recherche web d'OpenCode.
-Une commande s'autorise une fois à la fois ; pour les autres outils,
-« Toujours autoriser » dure autant qu'OpenCode le garde. Ce n'est pas un bac
-à sable : une commande que vous autorisez tourne avec vos droits.
+conversation. Snap Studio y fixe trois règles : elle y écrit ses fichiers
+sans demander ; une commande demande votre accord dans la discussion, à
+chaque fois ; récupérer une page web le demande aussi, sauf si vous avez
+choisi « Toujours autoriser », qu'OpenCode retient alors. Les outils de
+fichiers d'OpenCode sont réglés pour refuser tout ce qui est en dehors du
+dossier, et Snap Studio ne fixe pas de règle propre pour la recherche web
+d'OpenCode. Ce n'est pas un bac à sable : une commande que vous autorisez
+tourne avec vos droits.
 
 **Avec Claude**, elle tourne soit dans un bac à sable, soit directement sur
 votre ordinateur. Sous macOS et Linux, le bac à sable est **celui de Claude
