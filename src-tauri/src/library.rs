@@ -376,29 +376,51 @@ pub fn nav_command(app: &AppHandle, what: &str) -> Result<()> {
 /// A site's icon as a data URL, kept on disk: the home's cards show the
 /// real thing rather than an initial. The page's `<link rel="icon">`
 /// (apple-touch, svg or png first), else `/favicon.ico`; None when
-/// nothing answers.
-pub async fn favicon(id: &str) -> Option<String> {
-    let site = SITES.iter().find(|s| s.id == id)?;
-    let dir = dirs::cache_dir()?.join("fr.carlini.snapstudio").join("favicons");
-    let file = dir.join(id);
+/// nothing answers. A library the user added has no entry in `SITES`: its
+/// address comes with it (`custom`).
+pub async fn favicon(id: &str, custom: Option<&str>) -> Option<String> {
+    let page = site_page(id, custom)?;
+    let file = icon_file(id)?;
     if let Ok(s) = std::fs::read_to_string(&file) {
         if s.starts_with("data:") {
             return Some(s);
         }
     }
+    let (_, icons) = read_page(&page).await?;
+    let data = fetch_icon(&icons).await?;
+    keep_icon(id, &data);
+    Some(data)
+}
+
+/// Where a site's icon is kept: one file per site id.
+fn icon_file(id: &str) -> Option<std::path::PathBuf> {
+    Some(dirs::cache_dir()?.join("fr.carlini.snapstudio").join("favicons").join(id))
+}
+
+fn keep_icon(id: &str, data: &str) {
+    if let Some(file) = icon_file(id) {
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(&file, data);
+    }
+}
+
+/// The first of `candidates` that answers with an image, as a data URL.
+async fn fetch_icon(candidates: &[String]) -> Option<String> {
     let client = crate::printers::client();
-    let base = url::Url::parse(site.url).ok()?;
     let timeout = std::time::Duration::from_secs(12);
-    let html = client.get(site.url).header("User-Agent", UA).timeout(timeout).send().await.ok()?.text().await.ok()?;
-    let mut candidates: Vec<String> = icon_links(&html).into_iter().filter_map(|h| base.join(&h).ok()).map(|u| u.to_string()).collect();
-    candidates.push(base.join("/favicon.ico").ok()?.to_string());
     for u in candidates {
-        let Ok(r) = client.get(&u).header("User-Agent", UA).timeout(timeout).send().await else { continue };
+        let Ok(r) = client.get(u).header("User-Agent", UA).timeout(timeout).send().await else { continue };
         if !r.status().is_success() {
             continue;
         }
         let header =
             r.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").split(';').next().unwrap_or("").trim().to_string();
+        // A page instead of an image (a bot challenge answering 200).
+        if header.starts_with("text/") {
+            continue;
+        }
         let Ok(bytes) = r.bytes().await else { continue };
         if bytes.is_empty() || bytes.len() > 512 * 1024 {
             continue;
@@ -413,12 +435,144 @@ pub async fn favicon(id: &str) -> Option<String> {
         } else {
             "image/x-icon".into()
         };
-        let data = format!("data:{mime};base64,{}", crate::util::b64_encode(&bytes));
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(&file, &data);
-        return Some(data);
+        return Some(format!("data:{mime};base64,{}", crate::util::b64_encode(&bytes)));
     }
     None
+}
+
+/// A page read over HTTP: what it says of itself, and its icons' addresses
+/// (its `<link rel="icon">`, then `/favicon.ico`). None when it does not
+/// answer with a page, or answers with a bot challenge — most model
+/// libraries sit behind Cloudflare's (`read_page_in_view` gets past it).
+async fn read_page(url: &str) -> Option<(PageInfo, Vec<String>)> {
+    let url = url::Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https") && u.host().is_some())?;
+    let client = crate::printers::client();
+    let r = client.get(url).header("User-Agent", UA).timeout(std::time::Duration::from_secs(8)).send().await.ok()?;
+    if !r.status().is_success() {
+        return None;
+    }
+    let base = r.url().clone();
+    let html = r.text().await.ok()?;
+    if is_challenge(&html) {
+        return None;
+    }
+    Some((page_info_of(&html, base.host_str().unwrap_or_default()), icons_of(&html, &base)))
+}
+
+/// A page's icons, as addresses: its `<link rel="icon">`, then `/favicon.ico`.
+fn icons_of(html: &str, base: &url::Url) -> Vec<String> {
+    let mut icons: Vec<String> = icon_links(html).into_iter().filter_map(|h| base.join(&h).ok()).map(|u| u.to_string()).collect();
+    if let Ok(u) = base.join("/favicon.ico") {
+        icons.push(u.to_string());
+    }
+    icons
+}
+
+/// A bot challenge in front of the page (Cloudflare's "Just a moment…"):
+/// by its title or its options' script — not by Cloudflare's own scripts,
+/// which ordinary pages carry too.
+fn is_challenge(html: &str) -> bool {
+    let lower = html.to_ascii_lowercase();
+    let title = lower.find("<title").and_then(|i| {
+        let open = lower[i..].find('>')? + i + 1;
+        Some(&lower[open..lower[open..].find("</title").map_or(lower.len(), |c| c + open)])
+    });
+    title.is_some_and(|t| CHALLENGE_TITLES.iter().any(|c| t.trim().starts_with(c))) || lower.contains("_cf_chl_opt")
+}
+const CHALLENGE_TITLES: [&str; 5] = ["just a moment", "un instant", "attention required", "checking your browser", "verify you are human"];
+
+/// Read in the probe's page, over and over until it is the site's: its
+/// address and `<head>`, or "" while a bot challenge stands in front.
+const PAGE_READ: &str = "(function () { try { var t = (document.title || '').toLowerCase().trim(); \
+    if (['just a moment', 'un instant', 'attention required', 'checking your browser', 'verify you are human'].some(function (c) { return t.indexOf(c) === 0; }) \
+        || window._cf_chl_opt) return ''; \
+    var h = document.head ? document.head.outerHTML : ''; \
+    return JSON.stringify({ href: location.href, head: '<title>' + (document.title || '').replace(/</g, '') + '</title>' + h.slice(0, 300000) }); \
+    } catch (e) { return ''; } })()";
+
+/// The probe's reading (`PAGE_READ`, JSON-encoded by the web view), once
+/// it is the site's page and says something of itself.
+fn parse_read(json: &str) -> Option<(PageInfo, Vec<String>)> {
+    let text: String = serde_json::from_str(json).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let base = url::Url::parse(v["href"].as_str()?).ok()?;
+    let head = v["head"].as_str()?;
+    let info = page_info_of(head, base.host_str().unwrap_or_default());
+    (info.name.is_some() || info.description.is_some()).then(|| (info, icons_of(head, &base)))
+}
+
+/// A page read in a web view of its own, off screen: a real browser gets
+/// past the bot challenges a plain request cannot. Closed once read, or
+/// after `PROBE_TIME` without anything.
+async fn read_page_in_view(app: &AppHandle, url: &str) -> Option<(PageInfo, Vec<String>)> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let target = url::Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https") && u.host().is_some())?;
+    let window = app.get_window("main")?;
+    // Not "lib-": the tabs' rules (show_only) leave it alone.
+    let lbl = format!("probe-{}", N.fetch_add(1, Ordering::Relaxed));
+    let builder = tauri::WebviewBuilder::new(&lbl, WebviewUrl::External(target)).user_agent(UA);
+    let wv = window.add_child(builder, LogicalPosition::new(-20000.0, -20000.0), LogicalSize::new(1024.0, 768.0)).ok()?;
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let deadline = std::time::Instant::now() + PROBE_TIME;
+    let mut found = None;
+    while found.is_none() && std::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+        let tx = tx.clone();
+        let _ = wv.eval_with_callback(PAGE_READ, move |json| {
+            let _ = tx.send(json);
+        });
+        while let Ok(json) = rx.try_recv() {
+            if let Some(r) = parse_read(&json) {
+                found = Some(r);
+                break;
+            }
+        }
+    }
+    let _ = wv.close();
+    found
+}
+const PROBE_TIME: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// What a library's page says of itself, for one the user adds: read over
+/// HTTP, else in a web view. Its icon is kept under `id` (`custom-…`) for
+/// `favicon`, the one of a previous address dropped first.
+pub async fn page_info(app: &AppHandle, url: &str, id: Option<&str>) -> Option<PageInfo> {
+    let id = id.filter(|i| is_custom_id(i));
+    if let Some(file) = id.and_then(icon_file) {
+        let _ = std::fs::remove_file(file);
+    }
+    let (info, icons) = match read_page(url).await {
+        Some(r) if r.0.name.is_some() || r.0.description.is_some() => r,
+        _ => read_page_in_view(app, url).await?,
+    };
+    if let Some(id) = id {
+        if let Some(data) = fetch_icon(&icons).await {
+            keep_icon(id, &data);
+        }
+    }
+    Some(info)
+}
+
+/// An id the UI gives a library the user adds: `custom-` then lower-case
+/// letters, digits and dashes (also the name of its icon's file).
+fn is_custom_id(id: &str) -> bool {
+    id.strip_prefix("custom-")
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+}
+
+/// The page whose icon a site has: a built-in site's own, or the address of
+/// a library the user added — its id as the UI makes them (`custom-…`,
+/// also the cache file's name), its address http(s) only.
+pub fn site_page(id: &str, custom: Option<&str>) -> Option<String> {
+    if let Some(site) = SITES.iter().find(|s| s.id == id) {
+        return Some(site.url.to_string());
+    }
+    if !is_custom_id(id) {
+        return None;
+    }
+    let url = url::Url::parse(custom?).ok()?;
+    (matches!(url.scheme(), "http" | "https") && url.host().is_some()).then(|| url.to_string())
 }
 
 /// `href` of a page's `<link rel="… icon …">` tags, the better-looking
@@ -458,6 +612,136 @@ pub fn icon_links(html: &str) -> Vec<String> {
     }
     out.sort_by(|a, b| b.0.cmp(&a.0));
     out.into_iter().map(|(_, h)| h).collect()
+}
+
+/// What a page says of itself, for a library the user adds: its site's
+/// name and its description, as the page gives them.
+#[derive(serde::Serialize, Default, Debug, PartialEq)]
+pub struct PageInfo {
+    pub name: Option<String>,
+    pub description: Option<String>,
+}
+
+/// A page's name and description: its `og:site_name` (else its app's name,
+/// else the part of its `<title>` that names the site); its `description`
+/// (else Open Graph's, else Twitter's). Entities decoded, spaces squeezed,
+/// cut to fit a card.
+pub fn page_info_of(html: &str, host: &str) -> PageInfo {
+    let lower = html.to_ascii_lowercase();
+    let mut meta: Vec<(String, String)> = Vec::new();
+    let mut from = 0;
+    while let Some(i) = lower[from..].find("<meta") {
+        let start = from + i;
+        let Some(end) = lower[start..].find('>') else { break };
+        let (tag, ltag) = (&html[start..start + end], &lower[start..start + end]);
+        from = start + end;
+        let key = tag_attr(tag, ltag, "property").or_else(|| tag_attr(tag, ltag, "name"));
+        if let (Some(key), Some(content)) = (key, tag_attr(tag, ltag, "content")) {
+            meta.push((key.to_ascii_lowercase(), content));
+        }
+    }
+    let first = |keys: &[&str]| keys.iter().find_map(|k| meta.iter().find(|(m, c)| m == k && !clean(c).is_empty()).map(|(_, c)| clean(c)));
+    let title = lower.find("<title").and_then(|i| {
+        let open = lower[i..].find('>')? + i + 1;
+        let close = lower[open..].find("</title")? + open;
+        Some(clean(&html[open..close]))
+    });
+    let name = first(&["og:site_name", "application-name", "apple-mobile-web-app-title"])
+        .or_else(|| title.as_deref().and_then(|t| site_in_title(t, host)))
+        .map(|n| cut(&n, 60));
+    let description = first(&["description", "og:description", "twitter:description"]).map(|d| cut(&d, 160));
+    PageInfo { name, description }
+}
+
+/// A tag's attribute value, quoted with `"` or `'`: `name` only as a whole
+/// attribute name (not `data-name`).
+fn tag_attr(tag: &str, ltag: &str, name: &str) -> Option<String> {
+    let mut from = 0;
+    while let Some(i) = ltag[from..].find(name) {
+        let at = from + i;
+        from = at + name.len();
+        let whole = ltag[..at].chars().last().is_some_and(|c| c.is_ascii_whitespace());
+        let rest = ltag[from..].trim_start();
+        if !whole || !rest.starts_with('=') {
+            continue;
+        }
+        let value = rest[1..].trim_start();
+        let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
+        let start = tag.len() - value.len() + 1;
+        let end = tag[start..].find(quote)? + start;
+        return Some(tag[start..end].to_string());
+    }
+    None
+}
+
+/// The part of a title naming its site ("Printables.com - Free 3D models"
+/// → "Printables.com"): the one with the host's name in it, else the
+/// first; None for an empty title.
+fn site_in_title(title: &str, host: &str) -> Option<String> {
+    let label = host.trim_start_matches("www.").split('.').next().unwrap_or_default().to_ascii_lowercase();
+    let mut parts: Vec<&str> = vec![title];
+    for sep in [" | ", " - ", " – ", " — ", " · ", " : ", ": "] {
+        parts = parts.iter().flat_map(|p| p.split(sep)).collect();
+    }
+    let parts: Vec<&str> = parts.into_iter().map(str::trim).filter(|p| !p.is_empty()).collect();
+    let squeeze = |p: &str| p.to_ascii_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>();
+    let named = (!label.is_empty()).then(|| parts.iter().find(|p| squeeze(p).contains(&label))).flatten();
+    named.or(parts.first()).map(|p| p.to_string())
+}
+
+/// Entities decoded, spaces squeezed.
+fn clean(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = rest.find(';').filter(|e| *e <= 10);
+        let decoded = end.and_then(|e| {
+            let ent = &rest[1..e];
+            match ent {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "nbsp" => Some(' '),
+                _ => {
+                    let num = ent.strip_prefix('#')?;
+                    let code = match num.strip_prefix(['x', 'X']) {
+                        Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+                        None => num.parse().ok()?,
+                    };
+                    char::from_u32(code)
+                }
+            }
+        });
+        match (decoded, end) {
+            (Some(c), Some(e)) => {
+                out.push(c);
+                rest = &rest[e + 1..];
+            }
+            _ => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// At most `max` characters, cut at a word with "…" when longer.
+fn cut(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let head: String = text.chars().take(max - 1).collect();
+    let head = match head.rfind(' ') {
+        Some(i) if i > max / 2 => &head[..i],
+        _ => head.as_str(),
+    };
+    format!("{}…", head.trim_end_matches([' ', ',', ';', ':', '.', '-']))
 }
 
 /// Rectangle of the browsing area, in interface points.
@@ -992,7 +1276,7 @@ mod domain_tests {
 
 #[cfg(test)]
 mod icon_tests {
-    use super::icon_links;
+    use super::{icon_links, is_challenge, page_info_of, parse_read, site_page, PageInfo};
 
     #[test]
     fn the_page_s_icons_best_first() {
@@ -1005,5 +1289,91 @@ mod icon_tests {
         </head></html>"#;
         assert_eq!(icon_links(html), vec!["https://cdn.x/touch.png", "/icon.svg", "/favicon.ico", "/old.ico"]);
         assert!(icon_links("<html><body>no links</body></html>").is_empty());
+    }
+
+    #[test]
+    fn a_sites_icon_page_is_its_own_or_the_added_librarys() {
+        assert!(site_page("printables", None).is_some_and(|u| u.starts_with("https://")), "built-in");
+        assert_eq!(site_page("custom-1a2b-3c", Some("https://models.example/x")).as_deref(), Some("https://models.example/x"));
+        assert_eq!(site_page("custom-1a2b", None), None, "an added library needs its address");
+        assert_eq!(site_page("custom-1a2b", Some("file:///etc/passwd")), None, "http(s) only");
+        assert_eq!(site_page("custom-1a2b", Some("javascript:alert(1)")), None);
+        assert_eq!(site_page("custom-../../x", Some("https://a.example")), None, "the id names a cache file");
+        assert_eq!(site_page("custom-", Some("https://a.example")), None);
+        assert_eq!(site_page("other", Some("https://a.example")), None, "unknown, not an added library");
+    }
+
+    #[test]
+    fn a_page_names_its_site_and_describes_it() {
+        // Open Graph first; entities decoded, spaces squeezed; either quote.
+        let html = r#"<html><head><title>Ignored | Cults</title>
+            <meta name="description" content="Download  3D&nbsp;models &amp; STL files">
+            <meta property='og:site_name' content='Cults'>
+            <meta property="og:description" content="Other"></head></html>"#;
+        assert_eq!(
+            page_info_of(html, "cults3d.com"),
+            PageInfo { name: Some("Cults".into()), description: Some("Download 3D models & STL files".into()) }
+        );
+        // No meta: the title's part with the host's name; Open Graph's description.
+        let html = r#"<title>Free 3D models — Printables.com</title><meta content="Models by Prusa" property="og:description" />"#;
+        assert_eq!(
+            page_info_of(html, "www.printables.com"),
+            PageInfo { name: Some("Printables.com".into()), description: Some("Models by Prusa".into()) }
+        );
+        // Nothing of the host in the title: its first part.
+        assert_eq!(page_info_of("<title>Thangs - Search 3D</title>", "thangs.example").name.as_deref(), Some("Thangs"));
+        // An app's name; numeric entities; a data- attribute is not the name.
+        let html = r#"<meta data-name="x" name="application-name" content="Maker&#39;s &#x26; Co">"#;
+        assert_eq!(page_info_of(html, "a.example").name.as_deref(), Some("Maker's & Co"));
+        // Empty content is skipped; nothing at all is nothing.
+        let html = r#"<meta name="description" content="  "><meta name="twitter:description" content="Tw">"#;
+        assert_eq!(page_info_of(html, "a.example").description.as_deref(), Some("Tw"));
+        assert_eq!(page_info_of("<html><body>hi</body></html>", "a.example"), PageInfo::default());
+        // A long description is cut at a word, to fit a card.
+        let long = "word ".repeat(60);
+        let d = page_info_of(&format!(r#"<meta name="description" content="{long}">"#), "a.example").description.unwrap();
+        assert!(d.chars().count() <= 160 && d.ends_with("word…"), "{d}");
+        // A stray "&" stays as it is.
+        assert_eq!(
+            page_info_of(r#"<meta name="description" content="R&D tools & more">"#, "a").description.as_deref(),
+            Some("R&D tools & more")
+        );
+    }
+
+    #[test]
+    fn a_bot_challenge_is_not_the_page() {
+        assert!(is_challenge("<html><head><title>Just a moment...</title></head></html>"));
+        assert!(is_challenge("<title>Un instant…</title>"));
+        assert!(is_challenge("<script>window._cf_chl_opt = {}</script>"));
+        // Cloudflare's scripts on an ordinary page.
+        assert!(!is_challenge(r#"<title>Cults</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>"#));
+        assert!(!is_challenge("<title>Moments of 3D</title>"));
+    }
+
+    #[test]
+    fn the_views_reading_is_the_sites_page_once_it_says_something() {
+        let read = |href: &str, head: &str| serde_json::to_string(&serde_json::json!({ "href": href, "head": head }).to_string()).unwrap();
+        let (info, icons) = parse_read(&read(
+            "https://cults3d.com/fr",
+            r#"<title>Cults</title><meta name="description" content="Models"><link rel="icon" href="/i.png">"#,
+        ))
+        .unwrap();
+        assert_eq!(info, PageInfo { name: Some("Cults".into()), description: Some("Models".into()) });
+        assert_eq!(icons, vec!["https://cults3d.com/i.png", "https://cults3d.com/favicon.ico"]);
+        assert!(parse_read(&serde_json::to_string("").unwrap()).is_none(), "challenge: read again");
+        assert!(parse_read(&read("https://a.example/", "<title></title>")).is_none(), "nothing yet: read again");
+        assert!(parse_read("not json").is_none());
+    }
+
+    /// Real sites over plain HTTP: `cargo test --lib real_pages -- --ignored --nocapture`
+    /// (None behind a bot challenge: the app reads those in a web view).
+    #[test]
+    #[ignore]
+    fn real_pages_name_and_describe_themselves() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        for url in ["https://cults3d.com/", "https://www.printables.com/", "https://thangs.com/", "https://www.myminifactory.com/"] {
+            let info = rt.block_on(super::read_page(url));
+            println!("{url}: {:?}", info.map(|i| i.0));
+        }
     }
 }

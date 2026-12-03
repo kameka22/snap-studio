@@ -11,6 +11,9 @@ with its packages for macOS, Windows and Linux. What comes next:
 
 ## [Unreleased]
 
+### Added
+- Add your own model library websites to Explore (#117).
+
 ### Changed
 - The sidebar shows up to four conversations and links to the full list (#119).
 

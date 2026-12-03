@@ -14,6 +14,7 @@
 
 const LIB = {
   sites: [],
+  custom: [],
   favs: [],
   icons: new Map(), // site id → data URL of its favicon
   restored: false,
@@ -203,7 +204,7 @@ function tabMenu(e, tab) {
     { id: "tab:copy:" + tab.id, label: tr("library.copy_link") },
     { id: "tab:browser:" + tab.id, label: tr("library.open_browser") },
     {},
-    { id: "tab:logout:" + tab.id, label: tr("library.logout", { name }) },
+    ...(siteOf(tab)?.custom ? [] : [{ id: "tab:logout:" + tab.id, label: tr("library.logout", { name }) }]),
     {},
     { id: "tab:close:" + tab.id, label: tr("library.close_tab") },
     { id: "tab:others:" + tab.id, label: tr("library.close_others"), enabled: LIB.tabs.length > 1 },
@@ -260,14 +261,14 @@ function siteIcon(site, size = 18) {
   if (!site) return brandIcon("?", size);
   const data = LIB.icons.get(site.id);
   if (data) return `<img class="favicon" src="${esc(data)}" alt="" style="width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.22)}px" />`;
-  return brandIcon(site.id, size);
+  return brandIcon(site.custom ? site.name : site.id, size);
 }
 /* Favicons arrive one by one; the cards and tabs redraw as they do. */
 async function loadIcons() {
   await Promise.all(
     LIB.sites.map(async (s) => {
       if (LIB.icons.has(s.id)) return;
-      const data = await invoke("lib_favicon", { id: s.id }).catch(() => null);
+      const data = await invoke("lib_favicon", { id: s.id, url: s.custom ? s.url : null }).catch(() => null);
       if (data) {
         LIB.icons.set(s.id, data);
         renderHome();
@@ -521,15 +522,27 @@ new ResizeObserver(() => LIB.visible && pushRect()).observe($("lib-frame"));
    site's colour. `hero`: the wide card of Snapmaker Space. */
 function siteCard(s, hero = false) {
   const color = brandColor(s.id);
-  return `<button type="button" class="ex-card${hero ? " hero" : ""}" data-site="${esc(s.id)}" style="--brand:${esc(color)}" title="${esc(s.url)}">
+  return `<button type="button" class="ex-card${hero ? " hero" : ""}${s.custom ? " custom" : ""}" data-site="${esc(s.id)}" style="--brand:${esc(color)}" title="${esc(s.url)}">
       <span class="ex-icon">${siteIcon(s, hero ? 44 : 32)}</span>
       <span class="ex-text">
         <span class="ex-name">${esc(siteName(s))}</span>
-        <span class="ex-desc">${esc(tr("explore.desc." + s.id))}</span>
+        ${s.custom ? (s.description ? `<span class="ex-desc">${esc(s.description)}</span>` : "") : `<span class="ex-desc">${esc(tr("explore.desc." + s.id))}</span>`}
         <span class="ex-host">${esc(siteHost(s))}</span>
       </span>
       ${hero ? `<span class="btn primary ex-go">${esc(tr("common.open"))}</span>` : ""}
       ${s.id === "space" ? "" : `<span class="ex-pin${LIB.pins.has(s.id) ? " on" : ""}" data-pin="${esc(s.id)}" role="button" title="${esc(tr(LIB.pins.has(s.id) ? "explore.unpin" : "explore.pin"))}"><svg viewBox="0 0 24 24"><path d="M16 3v2h-1v6l3 3v2h-5v6l-1 1-1-1v-6H6v-2l3-3V5H8V3z"/></svg></span>`}
+    </button>`;
+}
+
+/* The card adding a library: the shape of a site's, last of the grid. */
+const ADD_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>';
+function addCard() {
+  return `<button type="button" class="ex-card ex-add" data-add-lib>
+      <span class="ex-icon"><span class="ex-add-icon">${ADD_GLYPH}</span></span>
+      <span class="ex-text">
+        <span class="ex-name">${esc(tr("explore.custom.add_title"))}</span>
+        <span class="ex-desc">${esc(tr("explore.custom.add_sub"))}</span>
+      </span>
     </button>`;
 }
 
@@ -580,6 +593,8 @@ onMenu("expin", (arg) => {
     openSite(s);
   }
   if (what === "pin" || what === "unpin") togglePin(id);
+  if (what === "edit" && s.custom) customSheetOpen({ edit: s });
+  if (what === "remove" && s.custom) removeCustomLibrary(s);
 });
 
 /* Home: the Snapmaker ecosystem (Space wide, the four others beside), then
@@ -591,15 +606,21 @@ function renderHome() {
   const space = snap.find((s) => s.id === "space");
   const others = snap.filter((s) => s.id !== "space");
   $("ex-snap").innerHTML = `${space ? siteCard(space, true) : ""}<div class="ex-grid ex-four">${others.map((s) => siteCard(s)).join("")}</div>`;
-  $("ex-libs").innerHTML = `<div class="ex-grid">${libs.map((s) => siteCard(s)).join("")}</div>`;
+  $("ex-libs").innerHTML = `<div class="ex-grid">${libs.map((s) => siteCard(s)).join("")}${addCard()}</div>`;
   $("ex-pick-snap").innerHTML = snap.map((s) => siteCard(s)).join("");
-  $("ex-pick-libs").innerHTML = libs.map((s) => siteCard(s)).join("");
+  $("ex-pick-libs").innerHTML = libs.map((s) => siteCard(s)).join("") + addCard();
 }
 
 /* A card, on the home or in the picker: a new tab on that site; its pin
    toggles the sidebar entry; a right click offers both. */
 for (const id of ["lib-home", "lib-picker"]) {
   $(id).addEventListener("click", (e) => {
+    if (e.target.closest("[data-add-lib]")) {
+      const fromPicker = id === "lib-picker";
+      if (fromPicker) closeSheet($("lib-picker"));
+      customSheetOpen({ openAfter: fromPicker });
+      return;
+    }
     const pin = e.target.closest("[data-pin]");
     if (pin) {
       e.stopPropagation();
@@ -621,8 +642,180 @@ for (const id of ["lib-home", "lib-picker"]) {
     if (!s) return;
     const items = [{ id: "expin:open:" + s.id, label: tr("common.open") }];
     if (s.id !== "space") items.push({}, { id: "expin:" + (LIB.pins.has(s.id) ? "unpin" : "pin") + ":" + s.id, label: tr(LIB.pins.has(s.id) ? "explore.unpin" : "explore.pin") });
+    if (s.custom) items.push({}, { id: "expin:edit:" + s.id, label: tr("explore.custom.edit") }, { id: "expin:remove:" + s.id, label: tr("explore.custom.remove") });
     nativeMenu(items, e.clientX, e.clientY);
   });
+}
+
+/* Libraries the user adds (library-logic.js): kept alongside the saved
+   tabs and pins, as sites of the "library" hub. */
+const CUSTOM_LIBRARIES = "snapstudio.customLibraries";
+
+function saveCustomLibraries(sites) {
+  try {
+    localStorage.setItem(CUSTOM_LIBRARIES, libWriteCustom(sites));
+    LIB.custom = sites;
+    return true;
+  } catch (err) {
+    toast(String(err), true);
+    return false;
+  }
+}
+
+/* Removed: its pin and its tabs go too, once confirmed when tabs are open. */
+async function removeCustomLibrary(site) {
+  const open = LIB.tabs.filter((t) => t.site === site.id).length;
+  if (open && !(await confirmDelete(tr("explore.custom.remove_title", { name: site.name }), tr("explore.custom.remove_text", { n: open }), tr("explore.custom.remove")))) return;
+  if (!saveCustomLibraries(LIB.custom.filter((s) => s.id !== site.id))) return;
+  LIB.sites = LIB.sites.filter((s) => s.id !== site.id);
+  LIB.pins.delete(site.id);
+  savePins();
+  for (const tab of LIB.tabs.filter((t) => t.site === site.id)) closeTab(tab.id);
+  renderHome();
+  renderPins();
+  renderFavs();
+}
+
+/* The sheet adding a library, or editing one (`edit`: its name and
+   description). Adding, the site is read as its address is typed or
+   pasted (Rust: over HTTP, else in a hidden web view past bot challenges):
+   its name and description fill the fields not typed in yet. A name left
+   empty is the host's. Added from the "+" picker, it opens at once. */
+const customSheet = $("ex-custom");
+const CUSTOM = { edit: null, openAfter: false, id: null, touched: { name: false, desc: false }, read: null, timer: 0 };
+
+function customError(text) {
+  $("ex-custom-error").textContent = text || "";
+  $("ex-custom-error").classList.toggle("hidden", !text);
+}
+
+/* The fields' hints: the host as the name, "reading the site…" meanwhile. */
+function customHints(reading = false) {
+  const host = libHost(libUrl($("ex-custom-url").value));
+  $("ex-custom-form").classList.toggle("reading", reading);
+  $("ex-custom-name").placeholder = reading ? tr("explore.custom.reading") : host || tr("explore.custom.name_ph");
+  $("ex-custom-desc").placeholder = reading ? tr("explore.custom.reading") : tr("explore.custom.name_ph");
+}
+
+function customSheetOpen({ edit = null, openAfter = false } = {}) {
+  clearTimeout(CUSTOM.timer);
+  Object.assign(CUSTOM, { edit, openAfter, id: edit ? edit.id : "custom-" + crypto.randomUUID(), touched: { name: false, desc: false }, read: null });
+  $("ex-custom-form").reset();
+  customError("");
+  $("ex-custom-title").textContent = tr(edit ? "explore.custom.edit_title" : "explore.custom.add_title");
+  $("ex-custom-save").textContent = tr(edit ? "common.save" : "explore.custom.save");
+  $("ex-custom-save").disabled = false;
+  $("ex-custom-url-row").classList.toggle("hidden", !!edit);
+  $("ex-custom-name").value = edit ? edit.name : "";
+  $("ex-custom-desc").value = edit ? edit.description || "" : "";
+  customHints();
+  if (edit) $("ex-custom-name").placeholder = libHost(edit.url);
+  openSheet(customSheet);
+  if (edit) requestAnimationFrame(() => $("ex-custom-name").select());
+}
+
+/* The site at the address typed, read once per address; its name and
+   description go in the fields not typed in. Resolves when done. */
+function customRead() {
+  const url = libUrl($("ex-custom-url").value);
+  if (!url || libFindSite(url, LIB.sites)) return Promise.resolve();
+  if (CUSTOM.read?.url === url) return CUSTOM.read.done;
+  const read = { url };
+  CUSTOM.read = read;
+  customHints(true);
+  read.done = invoke("lib_page_info", { url, id: CUSTOM.id })
+    .catch(() => null)
+    .then((info) => {
+      if (CUSTOM.read !== read) return;
+      if (info?.name && !CUSTOM.touched.name) $("ex-custom-name").value = info.name;
+      if (info?.description && !CUSTOM.touched.desc) $("ex-custom-desc").value = info.description;
+      customHints(false);
+    });
+  return read.done;
+}
+
+const customClose = () => {
+  clearTimeout(CUSTOM.timer);
+  CUSTOM.read = null;
+  closeSheet(customSheet);
+};
+$("ex-custom-cancel").onclick = customClose;
+customSheet.onkeydown = (e) => {
+  if (e.key === "Escape") customClose();
+};
+$("ex-custom-url").oninput = () => {
+  customError("");
+  // Another address: what the last one filled in goes (not what was typed).
+  if (CUSTOM.read && CUSTOM.read.url !== libUrl($("ex-custom-url").value)) {
+    CUSTOM.read = null;
+    if (!CUSTOM.touched.name) $("ex-custom-name").value = "";
+    if (!CUSTOM.touched.desc) $("ex-custom-desc").value = "";
+  }
+  customHints(false);
+  clearTimeout(CUSTOM.timer);
+  CUSTOM.timer = setTimeout(customRead, 600);
+};
+// A pasted address is read at once.
+$("ex-custom-url").onpaste = () => setTimeout(() => {
+  clearTimeout(CUSTOM.timer);
+  customRead();
+});
+$("ex-custom-name").oninput = () => (CUSTOM.touched.name = $("ex-custom-name").value.trim() !== "");
+$("ex-custom-desc").oninput = () => (CUSTOM.touched.desc = $("ex-custom-desc").value.trim() !== "");
+
+$("ex-custom-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const edit = CUSTOM.edit;
+  const description = () => $("ex-custom-desc").value.trim().replace(/\s+/g, " ").slice(0, LIB_DESC_MAX);
+  if (edit) {
+    const name = libName($("ex-custom-name").value, edit.url);
+    const desc = description();
+    if (!saveCustomLibraries(LIB.custom.map((s) => (s.id === edit.id ? { ...s, name, description: desc } : s)))) return;
+    const site = LIB.sites.find((s) => s.id === edit.id);
+    if (site) Object.assign(site, { name, description: desc });
+    renderHome();
+    renderPins();
+    renderTabs();
+    customClose();
+    return;
+  }
+  const url = libUrl($("ex-custom-url").value);
+  if (!url) return customError(tr("explore.custom.invalid"));
+  const there = libFindSite(url, LIB.sites);
+  if (there) return customError(tr("explore.custom.duplicate", { name: siteName(there) }));
+  // The site's own name and description first, if still being read.
+  clearTimeout(CUSTOM.timer);
+  const save = $("ex-custom-save");
+  save.disabled = true;
+  save.textContent = tr("explore.custom.reading");
+  await customRead();
+  save.disabled = false;
+  save.textContent = tr("explore.custom.save");
+  if (customSheet.classList.contains("hidden") || customSheet.classList.contains("closing")) return;
+  const site = { id: CUSTOM.id, name: libName($("ex-custom-name").value, url), url, description: description(), custom: true, hub: "library" };
+  if (!saveCustomLibraries([...LIB.custom, site])) return;
+  LIB.sites.push(site);
+  renderHome();
+  customClose();
+  loadIcons();
+  if (CUSTOM.openAfter) openSite(site);
+};
+
+/* Libraries added before descriptions were read: read once, one by one,
+   at launch; their names are the user's and stay. */
+async function customBackfill() {
+  for (const lib of LIB.custom.filter((s) => s.description === undefined)) {
+    const info = await invoke("lib_page_info", { url: lib.url, id: lib.id }).catch(() => null);
+    // No answer (offline): read again at the next launch.
+    if (!info) continue;
+    const description = info.description || "";
+    if (!saveCustomLibraries(LIB.custom.map((s) => (s.id === lib.id ? { ...s, description } : s)))) return;
+    const site = LIB.sites.find((s) => s.id === lib.id);
+    if (site) site.description = description;
+    LIB.icons.delete(lib.id);
+    renderHome();
+  }
+  loadIcons();
 }
 
 /* The "+" of the tab strip: the picker, a sheet under it. The native view
@@ -642,11 +835,14 @@ $("lib-picker-close").addEventListener("click", () => closeSheet($("lib-picker")
   } catch {
     LIB.sites = [];
   }
+  LIB.custom = libReadCustom(localStorage.getItem(CUSTOM_LIBRARIES));
+  LIB.sites.push(...LIB.custom);
   renderHome();
   renderPins();
   renderTabs();
   await loadFavs();
   loadIcons();
+  customBackfill();
 })();
 
 window.addEventListener("langchange", () => {

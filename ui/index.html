@@ -756,6 +756,31 @@
     </div>
   </div>
 </section>
+<div id="ex-custom" class="modal hidden">
+  <form id="ex-custom-form" class="modal-box ex-custom-box" role="dialog" aria-modal="true" aria-labelledby="ex-custom-title" novalidate>
+    <h3 id="ex-custom-title" data-i18n="explore.custom.add_title">Add a Library</h3>
+    <div class="group">
+      <label class="grow-row" id="ex-custom-url-row">
+        <span class="k" data-i18n="explore.custom.url">Website address</span>
+        <input id="ex-custom-url" class="field" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="printables.com" />
+        <span class="ex-custom-spin" aria-hidden="true"></span>
+      </label>
+      <label class="grow-row">
+        <span class="k" data-i18n="explore.custom.name">Library name</span>
+        <input id="ex-custom-name" class="field" type="text" maxlength="80" autocomplete="off" />
+      </label>
+      <label class="grow-row ex-custom-desc-row">
+        <span class="k" data-i18n="explore.custom.description">Description</span>
+        <textarea id="ex-custom-desc" class="field" rows="2" maxlength="300"></textarea>
+      </label>
+    </div>
+    <p id="ex-custom-error" class="ex-custom-error hidden" role="alert"></p>
+    <div class="modal-actions">
+      <button id="ex-custom-cancel" type="button" class="btn" data-cancel data-i18n="common.cancel">Cancel</button>
+      <button id="ex-custom-save" type="submit" class="btn primary" data-i18n="explore.custom.save">Add Library</button>
+    </div>
+  </form>
+</div>
 <div id="lib-picker" class="modal hidden">
   <div class="modal-box ex-picker" role="dialog" aria-labelledby="ex-picker-title">
     <div class="ex-head">
@@ -2385,6 +2410,7 @@
 <script src="pfiles-logic.js"></script>
 <script src="printer-files.js"></script>
 <script src="pfiles-share.js"></script>
+<script src="library-logic.js"></script>
 <script src="library.js"></script>
 <script src="vendor/xterm.js"></script>
 <script src="vendor/marked.js"></script>
