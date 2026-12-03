@@ -31,8 +31,17 @@ assert.deepStrictEqual(S.snappyItems({ type: "note", kind: "forgotten" }), [{ ki
 assert.strictEqual(S.snappyItems({ type: "result", subtype: "error_during_execution", is_error: true })[0].stopped, true);
 assert.strictEqual(S.snappyItems({ type: "result", subtype: "error", is_error: true, result: "API Error" })[0].error, "API Error");
 assert.strictEqual(S.snappyItems({ type: "exited" })[0].kind, "exited");
-assert.strictEqual(S.snappyItems({ type: "auth_failed" })[0].kind, "auth");
+assert.deepStrictEqual(S.snappyItems({ type: "auth_failed" }), [{ kind: "auth", opencode: false }]);
+assert.deepStrictEqual(S.snappyItems({ type: "auth_failed", opencode: true }), [{ kind: "auth", opencode: true }]);
 assert.deepStrictEqual(S.snappyItems({ type: "system" }), []);
+// OpenCode tries the provider again: said, with the attempt.
+assert.deepStrictEqual(S.snappyItems({ type: "system", subtype: "opencode_retry", attempt: 2, error: "Rate limit exceeded" }), [
+  { kind: "retry", n: 2, error: "Rate limit exceeded" },
+]);
+// OpenCode could not reopen the session: Snappy says it forgot.
+assert.deepStrictEqual(S.snappyItems({ type: "system", subtype: "opencode_session_lost" }), [{ kind: "note", key: "snappy.forgotten" }]);
+// The app's tools through OpenCode keep Claude's names.
+assert.strictEqual(S.snappyItems({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name: "mcp__snap-studio__memory_read" }] } })[0].name, "memory_read");
 assert.deepStrictEqual(S.snappyItems(null), []);
 
 // Prepare's summary: names and settings, the last slice rounded, no paths.

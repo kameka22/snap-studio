@@ -57,7 +57,14 @@ pub(crate) static TOOLS: &[Tool] = &[
 pub fn create_list(_: &Value) -> Result<Value> {
     let list: Vec<Value> = crate::ia_list()
         .into_iter()
-        .map(|c| json!({ "id": c.id, "title": c.title, "object": c.source_name, "updated_at": c.updated_at, "mode": c.engine }))
+        .map(|c| {
+            // The id `create_manage`'s model action takes: Claude's, or OpenCode's `provider/model`.
+            let model = match &c.agent {
+                crate::ia::ConversationAgent::OpenCode { provider, model, .. } => Some(format!("{provider}/{model}")),
+                crate::ia::ConversationAgent::Claude => c.model.clone(),
+            };
+            json!({ "id": c.id, "title": c.title, "object": c.source_name, "updated_at": c.updated_at, "mode": c.engine, "model": model })
+        })
         .collect();
     Ok(json!({ "conversations": list }))
 }
@@ -83,7 +90,10 @@ pub fn ask_create_send(args: &Value) -> Result<String> {
 /// The message goes to that object's Claude, as typed in its conversation.
 pub fn create_send(args: &Value) -> Result<Value> {
     let c = conversation(args)?;
-    block_on(crate::ia_chat_send(app()?, c.id, str_arg(args, "text")?.to_string(), Vec::new(), None)).map_err(|e| anyhow!(e))?;
+    let sent = block_on(crate::ia_chat_send(app()?, c.id, str_arg(args, "text")?.to_string(), Vec::new(), None)).map_err(|e| anyhow!(e))?;
+    if !sent {
+        return Ok(json!({ "sent": false }));
+    }
     Ok(json!({ "sent": c.title }))
 }
 
@@ -128,7 +138,7 @@ pub fn create_manage_params() -> Value {
             "action": { "type": "string", "enum": ["rename", "duplicate", "delete", "revert", "stop", "model"] },
             "title": { "type": "string", "description": "rename: the new title." },
             "version": { "type": "integer", "description": "revert: the version's number, from create_versions." },
-            "model": { "type": "string", "description": "model: a Claude model id, or empty for the account's default." },
+            "model": { "type": "string", "description": "model: an id like create_list's (Claude's, or `provider/model` on OpenCode, same provider), or empty for Claude's default." },
         },
         "required": ["conversation", "action"],
     })
@@ -164,7 +174,7 @@ pub fn create_manage(args: &Value) -> Result<Value> {
         "revert" => block_on(crate::ia_revert(c.id, args["version"].as_u64().unwrap_or(0) as u32))
             .map(|_| json!({ "reverted": true }))
             .map_err(e)?,
-        "stop" => crate::ia_chat_stop(c.id).map(|_| json!({ "stopped": true })).map_err(e)?,
+        "stop" => block_on(crate::ia_chat_stop(c.id)).map(|_| json!({ "stopped": true })).map_err(e)?,
         "model" => {
             let m = args["model"].as_str().filter(|m| !m.is_empty()).map(String::from);
             block_on(crate::ia_chat_model(c.id, m)).map(|_| json!({ "model": true })).map_err(e)?

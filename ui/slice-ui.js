@@ -19,9 +19,9 @@ function setSelect(el, value) {
    current choice. Serves the filaments and the "Other profile…" buttons. */
 const PK = { sections: [], value: null, onPick: null, foot: null, anchor: null };
 
-function openPicker(anchor, { sections, value, onPick, foot = null, placeholder = "Rechercher" }) {
+function openPicker(anchor, { sections, value, onPick, foot = null, placeholder = "Rechercher", restoreFocus = null }) {
   closePicker();
-  Object.assign(PK, { sections, value, onPick, foot, anchor, grid: false, prep: false, back: null });
+  Object.assign(PK, { sections, value, onPick, foot, anchor, grid: false, prep: false, back: null, restoreFocus });
   const el = $("picker");
   el.classList.remove("sw-pop");
   el.setAttribute("role", "dialog");
@@ -50,7 +50,10 @@ function closePicker(refocus = false) {
   $("picker").classList.add("hidden");
   PK.onPick = null;
   if (PK.anchor?.hasAttribute("aria-expanded")) PK.anchor.setAttribute("aria-expanded", "false");
-  if (open && refocus && PK.back?.isConnected) PK.back.focus();
+  if (open && refocus) {
+    if (!PK.grid && PK.restoreFocus) PK.restoreFocus();
+    else if (PK.back?.isConnected) PK.back.focus();
+  }
 }
 
 function pkRender() {
@@ -83,8 +86,10 @@ $("picker-list").addEventListener("click", (e) => {
   const b = e.target.closest("[data-v]");
   if (!b || b.disabled) return;
   const pick = PK.onPick;
+  const restoreFocus = PK.grid ? null : PK.restoreFocus;
   closePicker(PK.grid);
   pick?.(b.dataset.v);
+  restoreFocus?.();
 });
 $("picker-foot").addEventListener("click", () => PK.foot?.onClick());
 // Anchored to a scrolling element: it closes rather than float elsewhere.

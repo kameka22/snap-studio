@@ -5,11 +5,12 @@
    and `seen()`. */
 
 /* The introductions to show: in the welcome assistant ("welcome"), every
-   one available; in the first-launch notice ("notice"), the available
+   one available but those only for whoever had the app before
+   (`welcome: false`); in the first-launch notice ("notice"), the available
    ones not seen yet. The development preview shows them all. */
 function introsFor(where, list, { preview = false } = {}) {
   if (preview) return list;
-  return list.filter((i) => i.available() && (where === "welcome" || !i.seen()));
+  return list.filter((i) => i.available() && (where === "welcome" ? i.welcome !== false : !i.seen()));
 }
 
 /* The step a move to `target` lands on, from `from`, among steps 0 to

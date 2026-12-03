@@ -22,12 +22,27 @@
    - enter(host): the choice as things are now, when first shown;
    - apply(host): the choice applied, the entry marked seen;
    - summary(host): optional, the welcome summary's row, [ok, title, sub]
-     (ok: true, false, or null for "later").
+     (ok: true, false, or null for "later");
+   - welcome: false, for a change only those who had the app before need
+     to hear about (the welcome assistant already sets it up): left out of
+     the assistant, and `done()` marks it seen when the assistant closes.
 
    `SNAP_PREVIEW_NOTICES=1` (debug builds, lib.rs notices_preview) shows
    the notice at every start with every entry, applying nothing. */
 
 const INTROS = [
+  {
+    // The AI through OpenCode (0.22): what changed, and the setup kept as
+    // it was unless the user goes to Settings to change it.
+    id: "ai",
+    welcome: false,
+    available: () => true,
+    seen: () => aiIntroduced(),
+    build: (host) => aiIntroBuild(host, { titleId: host.id + "-title" }),
+    enter: () => {},
+    apply: () => aiIntroDone(),
+    done: () => aiIntroDone(),
+  },
   {
     id: "snappy",
     available: () => true,
@@ -81,7 +96,7 @@ function introShow(entry, host, { notice = false } = {}) {
 
 /* The first-launch notice: the welcome assistant's track, dots and
    buttons, with the entries not seen yet. */
-const NT = { open: false, list: [], at: 0, preview: false };
+const NT = { open: false, list: [], at: 0, preview: false, close: null };
 
 function ntShow() {
   const steps = [...$("nt-track").children];
@@ -100,6 +115,8 @@ function ntShow() {
 async function launchNotices() {
   if (NT.open) return;
   await (AN.status || anStatus());
+  // The AI's provider as decided for this install, before it is shown.
+  if (typeof AIS !== "undefined") await AIS.init.catch(() => {});
   NT.preview = await invoke("notices_preview").catch(() => false);
   NT.list = introsFor("notice", INTROS, { preview: NT.preview });
   if (!NT.list.length) return;
@@ -119,11 +136,15 @@ async function launchNotices() {
   const done = () => {
     if (!NT.open) return;
     NT.open = false;
+    NT.close = null;
     modal.onkeydown = $("nt-ok").onclick = $("nt-back").onclick = null;
     closeSheet(modal);
     if (NT.preview) return;
-    NT.list.forEach((entry, i) => entry.apply(track.children[i]));
+    // Only the steps reached: the others come back at the next launch.
+    NT.list.slice(0, NT.at + 1).forEach((entry, i) => entry.apply(track.children[i]));
   };
+  // Closed from a step (the AI's "Change in Settings"): as by its button.
+  NT.close = done;
   $("nt-ok").onclick = () => {
     if (NT.at < NT.list.length - 1) {
       NT.at++;
@@ -147,4 +168,44 @@ window.addEventListener("langchange", () => {
   if (!NT.open) return;
   NT.list.forEach((entry, i) => entry.build($("nt-track").children[i], { notice: true }));
   ntShow();
+});
+
+/* ------------------------------------------------------------ the AI */
+
+/* The AI through OpenCode, introduced once to those who had the app
+   before; a new user sets it up in the welcome assistant. */
+const AI_INTRO_KEY = "snapstudio.ai.opencode.intro";
+const aiIntroduced = () => !!localStorage.getItem(AI_INTRO_KEY);
+const aiIntroDone = () => localStorage.setItem(AI_INTRO_KEY, "1");
+
+const AI_INTRO_ICONS = {
+  badge: '<svg viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z"/></svg>',
+  free: '<svg viewBox="0 0 24 24"><path d="M20 6h-2.2A3 3 0 0 0 12 3.8 3 3 0 0 0 6.2 6H4a2 2 0 0 0-2 2v3h20V8a2 2 0 0 0-2-2M9 6a1 1 0 1 1 1-1v1zm6 0h-1V5a1 1 0 1 1 1 1M3 13v7a2 2 0 0 0 2 2h6v-9zm10 9h6a2 2 0 0 0 2-2v-7h-8z"/></svg>',
+  providers: '<svg viewBox="0 0 24 24"><path d="M16 7V3h-2v4h-4V3H8v4a2 2 0 0 0-2 2v5.5L9.5 18v3h5v-3l3.5-3.5V9a2 2 0 0 0-2-2"/></svg>',
+  claude: '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+  keep: '<svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3m-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8z"/></svg>',
+};
+
+/* What changed, the setup in use, and the way to Settings to change it.
+   Built again on a language change. */
+function aiIntroBuild(host, { titleId = "" } = {}) {
+  host.innerHTML = `
+    <div class="w-badge">${AI_INTRO_ICONS.badge}</div>
+    <span class="snappy-kicker">${esc(tr("ai.intro.kicker"))}</span>
+    <h1${titleId ? ` id="${titleId}"` : ""}>${esc(tr("ai.intro.title"))}</h1>
+    <p class="w-lead">${esc(tr("ai.intro.lead"))}</p>
+    <ul class="w-features">${["free", "providers", "claude", "keep"].map((k) => `<li>${AI_INTRO_ICONS[k]}<span>${esc(tr("ai.intro." + k))}</span></li>`).join("")}</ul>
+    <div class="grow-row w-switch">
+      <span class="k">${esc(tr("ai.intro.current"))}<small data-ai-intro-current>${esc(aiProviderLabel())}</small></span>
+      <button type="button" class="btn" data-ai-intro-change>${esc(tr("ai.intro.change"))}</button>
+    </div>`;
+  host.querySelector("[data-ai-intro-change]").addEventListener("click", () => {
+    if (NT.close) NT.close();
+    aiOpenSettings();
+  });
+}
+
+/* The setup shown follows a change made meanwhile. */
+window.addEventListener("aichange", () => {
+  document.querySelectorAll("[data-ai-intro-current]").forEach((el) => (el.textContent = aiProviderLabel()));
 });

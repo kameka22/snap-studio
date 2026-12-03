@@ -16,17 +16,21 @@ const W = {
   added: [],
   confetti: 0,
   /* AI step: the questions ("ask"), then the checks ("result"). */
-  ai: { phase: "ask", use: "yes", mode: "container" },
+  /* The AI step: its provider panel, once opened. */
+  ai: { panel: null },
   /* The introductions shown, by id: applied when the assistant closes. */
   intros: new Set(),
 };
+/* The feature introductions the assistant shows: not those only for
+   whoever had the app before (intros.js). */
+const W_INTROS = INTROS.filter((i) => i.welcome !== false);
 /* Steps: 0 welcome, 1 models, 2 printer, 3 engine, 4 AI, then one per
    feature introduction, then ready. */
 const W_AI = 4;
 const W_INTRO = W_AI + 1;
-const W_STEPS = W_INTRO + INTROS.length + 1;
+const W_STEPS = W_INTRO + W_INTROS.length + 1;
 /* The introduction a step shows, if any. */
-const wIntroAt = (n) => (n >= W_INTRO && n < W_INTRO + INTROS.length ? INTROS[n - W_INTRO] : null);
+const wIntroAt = (n) => (n >= W_INTRO && n < W_INTRO + W_INTROS.length ? W_INTROS[n - W_INTRO] : null);
 const wIntroHost = (entry) => $("w-" + entry.id);
 const W_KEY = "snapstudio.welcome";
 const W_ORCA = "https://github.com/Snapmaker/OrcaSlicer/releases/latest";
@@ -43,7 +47,7 @@ function welcomeOpen() {
   W.dir = null;
   W.added = [];
   W.intros.clear();
-  for (const entry of INTROS) {
+  for (const entry of W_INTROS) {
     wIntroHost(entry).innerHTML = "";
     delete wIntroHost(entry).dataset.entered;
   }
@@ -111,7 +115,9 @@ function welcomeClose() {
   el.classList.add("closing");
   setTimeout(() => el.classList.add("hidden"), 260);
   // The introductions shown: their choices apply.
-  for (const entry of INTROS) if (W.intros.has(entry.id)) entry.apply(wIntroHost(entry));
+  for (const entry of W_INTROS) if (W.intros.has(entry.id)) entry.apply(wIntroHost(entry));
+  // What the assistant set up already: nothing to introduce later.
+  for (const entry of INTROS) if (entry.welcome === false) entry.done?.();
 }
 
 /* "Get Started": the app opens on what was just set up. */
@@ -278,14 +284,16 @@ async function wSummary() {
   const allowed = aiAllowed();
   ul.insertAdjacentHTML(
     "beforeend",
-    state.aiModes === "off" || !state.aiModes
+    aiChoice() === "off"
       ? row(null, ai, esc(tr("welcome.sum.ai.later")))
       : allowed.length
-        ? row(true, ai, esc(tr("ais.head.ready", { modes: allowed.map((m) => tr("ais.mode." + m)).join(" · ") })))
-        : row(false, ai, esc(tr("welcome.sum.ai.todo")))
+        ? row(true, ai, esc(aiUsesOpenCode() ? aiProviderLabel() : tr("ais.head.ready", { modes: allowed.map((m) => tr("ais.mode." + m)).join(" · ") })))
+        : AIS.ocProgress
+          ? row(null, ai, esc(tr("welcome.sum.ai.installing")))
+          : row(false, ai, esc(tr("welcome.sum.ai.todo")))
   );
   // The introductions shown, as chosen on their steps.
-  for (const entry of INTROS) {
+  for (const entry of W_INTROS) {
     if (!W.intros.has(entry.id) || !entry.summary) continue;
     const [ok, title, sub] = entry.summary(wIntroHost(entry));
     ul.insertAdjacentHTML("beforeend", row(ok, esc(title), esc(sub)));
@@ -301,98 +309,66 @@ async function wSummary() {
 /* Their steps (intros.js), before the last one, and a dot per step. */
 {
   const ready = $("w-track").lastElementChild;
-  for (const entry of INTROS) $("w-track").insertBefore(introSection(entry, "w"), ready);
+  for (const entry of W_INTROS) $("w-track").insertBefore(introSection(entry, "w"), ready);
   $("w-dots").innerHTML = "<i></i>".repeat(W_STEPS);
 }
 
 /* ------------------------------------------------------------ AI */
 
-/* The sandbox does not run on Windows: only "this computer" is offered. */
-const wAiNoSandbox = () => navigator.userAgent.includes("Windows");
-
-/* Arriving on the step: the questions, prefilled with an earlier answer. */
+/* Arriving on the step: the free models for whoever has not chosen yet,
+   their own configuration for the others; the checks run at once. */
 function wAiEnter() {
-  const prev = state.aiModes;
-  W.ai.phase = "ask";
-  W.ai.use = prev === "off" ? "no" : "yes";
-  W.ai.mode = wAiNoSandbox() ? "local" : prev && prev !== "off" ? prev : "container";
-  // The sandbox it will be: the built-in one, or yolobox for whoever has it.
-  $("w-ai-sandbox-sub").dataset.i18n = aiSandboxSub();
-  $("w-ai-sandbox-sub").textContent = tr(aiSandboxSub());
-  document.querySelectorAll('#w-ai-where .w-opt[data-mode="container"], #w-ai-where .w-opt[data-mode="both"]').forEach((el) =>
-    el.classList.toggle("hidden", wAiNoSandbox())
-  );
+  W.ai.panel = null;
+  $("w-ai-panel").classList.add("hidden");
+  aiCheck();
   wAiRender();
 }
 
 function wAiRender() {
-  const ask = W.ai.phase === "ask";
-  $("w-ai-ask").classList.toggle("hidden", !ask);
-  $("w-ai-result").classList.toggle("hidden", ask);
-  document.querySelectorAll('input[name="w-ai-use"]').forEach((i) => (i.checked = i.value === W.ai.use));
-  document.querySelectorAll('input[name="w-ai-mode"]').forEach((i) => (i.checked = i.value === W.ai.mode));
-  $("w-ai-where").classList.toggle("off", W.ai.use === "no");
-  if (!ask) {
-    $("w-ai-choice").textContent = tr("welcome.ai.chosen." + W.ai.mode);
-    aiRenderChecks($("w-ai-checks"), W.ai.mode);
-  }
+  const free = aiChoice() !== "off" && aiProvider() === "opencode";
+  $("w-ai-desc").textContent = free ? tr("ai.prov.free.sub") : tr("welcome.ai.current", { provider: aiProviderLabel() });
+  const open = !$("w-ai-panel").classList.contains("hidden");
+  $("w-ai-more").textContent = tr(free ? "ai.prov.advanced" : "ai.prov.change");
+  $("w-ai-more").setAttribute("aria-expanded", String(open));
+  if (open) W.ai.panel?.render();
+  aiRenderChecks($("w-ai-checks"));
+  $("w-ai-recheck").classList.toggle("hidden", aiChoice() === "off");
   wNav();
 }
 
-/* The step's buttons: "Check" after the questions; then "Continue", or
-   "Continue without AI" while no chosen mode is ready. Never a dead end. */
+/* The step's button: "Start for free" with the free models, "Continue"
+   otherwise. Never a dead end: what is missing waits in Settings → AI. */
 function wAiNav() {
   const next = $("w-next");
-  if (W.ai.phase === "ask") {
-    const check = W.ai.use === "yes";
-    next.textContent = tr(check ? "welcome.ai.check" : "common.continue");
-    next.classList.add("primary");
-    return;
-  }
-  const ok = aiAllowed().length > 0;
-  next.textContent = tr(ok || AIS.pending ? "common.continue" : "welcome.ai.without");
-  next.classList.toggle("primary", ok);
+  const free = aiChoice() !== "off" && aiProvider() === "opencode";
+  next.textContent = tr(free ? "welcome.ai.start_free" : "common.continue");
+  next.classList.add("primary");
 }
 
-/* "Next" on the AI step: check first, or save "not now" and go on. */
+/* "Next" on the AI step: OpenCode, when it is needed and missing, starts
+   installing — one click — and the assistant goes on meanwhile. */
 function wAiNext() {
-  if (W.ai.phase === "ask") {
-    if (W.ai.use === "no") {
-      aiSetChoice("off");
-      return wGo(W.step + 1);
-    }
-    aiSetChoice(W.ai.mode);
-    W.ai.phase = "result";
-    aiCheck(true).then(() => W.step === W_AI && wAiRender());
-    wAiRender();
-    return;
-  }
+  if (aiChoice() !== "off" && aiUsesOpenCode() && AIS.oc && !AIS.oc.path && AIS.oc.available) aiOpenCodeInstall();
   wGo(W.step + 1);
 }
 
-document.querySelectorAll('input[name="w-ai-use"]').forEach((i) =>
-  i.addEventListener("change", () => {
-    W.ai.use = i.value;
-    wAiRender();
-  })
-);
-document.querySelectorAll('input[name="w-ai-mode"]').forEach((i) =>
-  i.addEventListener("change", () => {
-    W.ai.mode = i.value;
-    if (W.ai.use === "no") W.ai.use = "yes";
-    wAiRender();
-  })
-);
-$("w-ai-change").addEventListener("click", () => {
-  W.ai.phase = "ask";
+$("w-ai-more").addEventListener("click", () => {
+  const panel = $("w-ai-panel");
+  const open = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !open);
+  // Applied at once: the checks below follow the choice.
+  if (open) {
+    W.ai.panel = aiProviderPanel(panel, { onChange: aiApplyProvider });
+    panel.querySelector(".seg-btn.on")?.focus();
+  }
   wAiRender();
 });
 $("w-ai-recheck").addEventListener("click", () => {
-  aiCheck(true).then(() => W.step === W_AI && wAiRender());
+  aiCheck(true);
   wAiRender();
 });
 window.addEventListener("aichange", () => {
-  if (W.open && W.step === W_AI && W.ai.phase === "result") wAiRender();
+  if (W.open && W.step === W_AI) wAiRender();
 });
 
 /* A burst of confetti in the colors of the U1's four heads, once. */
@@ -445,11 +421,6 @@ function wConfetti() {
 
 $("w-next").addEventListener("click", () => (W.step === W_AI ? wAiNext() : wGo(W.step + 1)));
 $("w-back").addEventListener("click", () => {
-  // From the checks, back to the questions first.
-  if (W.step === W_AI && W.ai.phase === "result") {
-    W.ai.phase = "ask";
-    return wAiRender();
-  }
   wGo(W.step - 1);
 });
 $("w-skip").addEventListener("click", welcomeClose);
@@ -478,7 +449,15 @@ window.addEventListener("langchange", () => {
   if (!W.open) return;
   wNav();
   wRenderPlaces().then(() => W.dir && wSetDir(W.dir));
-  if (W.step === W_AI) wAiRender();
+  if (W.step === W_AI) {
+    // The panel's words are written by code: built again, keeping the choice.
+    if (W.ai.panel) {
+      const v = W.ai.panel.value();
+      W.ai.panel = aiProviderPanel($("w-ai-panel"), { onChange: aiApplyProvider });
+      if (v) W.ai.panel.set(v);
+    }
+    wAiRender();
+  }
   const intro = wIntroAt(W.step);
   if (intro) intro.build(wIntroHost(intro), { notice: false });
   if (W.step === W_STEPS - 1) wSummary();

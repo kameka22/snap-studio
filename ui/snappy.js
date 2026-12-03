@@ -229,7 +229,16 @@ Object.assign(SNAP_PAGE, {
   close: snappyClose,
   wide: () => snappyWide(!$("snappy").classList.contains("wide")),
   mood: snappyMood,
-  auth: () => authOpen({ engine: "local" }),
+  // The provider Snappy runs on, which may lag the one chosen until that
+  // one lists its models (ai-setup.js): Claude signs in here, a provider
+  // through OpenCode, the free models and Ollama in Settings.
+  auth: async () => {
+    const model = await invoke("snappy_model").catch(() => null);
+    const p = typeof model === "string" && model.includes("/") ? model.split("/")[0] : "anthropic";
+    if (p === "anthropic") authOpen({ engine: "local" });
+    else if (!aiHasSignIn(p)) aiOpenSettings();
+    else authOpenOpenCode(p);
+  },
 });
 
 /* ------------------------------------------------------------ the page's side */
@@ -490,25 +499,6 @@ listen("snappy-ui", async (e) => {
 });
 
 /* ------------------------------------------------------------ Settings › AI */
-
-/* Snappy's model: the account's default, or one of the chat's models
-   (ia-chat.js CHAT_MODELS). */
-async function snappyModelFill() {
-  const sel = $("set-snappy-model");
-  const current = await invoke("snappy_model").catch(() => null);
-  sel.innerHTML = [["", tr("chat.model.default")], ...CHAT_MODELS].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join("");
-  sel.value = CHAT_MODELS.some(([m]) => m === current) ? current : "";
-}
-
-$("set-snappy-model").addEventListener("change", (e) => {
-  const model = e.target.value || null;
-  invoke("snappy_set_model", { model })
-    .then(() => toast(tr("chat.model.changed", { model: model ? chatModelName(model) : tr("chat.model.default") })))
-    .catch((err) => toast(String(err), true));
-});
-
-snappyModelFill();
-window.addEventListener("langchange", snappyModelFill);
 
 /* Snappy's conversation in Settings › AI: how full its context is, and a
    new conversation (the current one deleted, the memory kept). */

@@ -28,6 +28,8 @@ const MAX_BODY: usize = 1024 * 1024;
 
 struct Running {
     config: PathBuf,
+    /// The server as ACP describes it, for OpenCode (`acp_server`).
+    acp: Value,
 }
 
 /// Set once Claude listed the tools: its MCP connection is up.
@@ -70,8 +72,25 @@ pub fn ensure_started() -> Result<PathBuf> {
             std::thread::spawn(move || serve(stream, &token));
         }
     });
-    let _ = RUNNING.set(Running { config: config.clone() });
+    let _ = RUNNING.set(Running { config: config.clone(), acp: acp_json(port, &token) });
     Ok(RUNNING.get().map(|r| r.config.clone()).unwrap_or(config))
+}
+
+/// The server for an OpenCode session (ACP's `mcpServers`), started if
+/// need be. It reaches OpenCode over its stdin, never its command line.
+pub fn acp_server() -> Result<Value> {
+    ensure_started()?;
+    RUNNING.get().map(|r| r.acp.clone()).ok_or_else(|| anyhow::anyhow!("Snappy's MCP server did not start"))
+}
+
+/// ACP's HTTP MCP server: its headers as name/value pairs.
+fn acp_json(port: u16, token: &str) -> Value {
+    json!({
+        "type": "http",
+        "name": SERVER,
+        "url": format!("http://127.0.0.1:{port}/mcp"),
+        "headers": [{ "name": "Authorization", "value": format!("Bearer {token}") }],
+    })
 }
 
 /// The config Claude reads.

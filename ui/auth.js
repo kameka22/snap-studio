@@ -56,8 +56,18 @@ function authRefresh() {
   $("auth-box-group").classList.toggle("hidden", !yolobox);
 }
 
+/* Claude's sections, or only OpenCode's sign-in terminal. */
+function authFor(provider) {
+  AUTH.provider = provider;
+  $("authmodal").classList.toggle("oc", !!provider);
+  const head = $("auth-head");
+  head.dataset.i18n = provider ? "" : "auth.title";
+  head.textContent = provider ? tr("auth.oc.title", { provider: aiProviderName(provider) }) : tr("auth.title");
+}
+
 /* `engine`: the conversation that failed, to say which side to fix. */
 function authOpen({ engine = null } = {}) {
+  authFor(null);
   const reason = $("auth-reason");
   if (engine) {
     reason.textContent = tr(engine === "container" ? "auth.failed.container" : "auth.failed.local");
@@ -73,6 +83,18 @@ function authOpen({ engine = null } = {}) {
   }
   openSheet(modal);
   authRefresh();
+}
+
+/* Signs in to a provider through OpenCode (`opencode auth login`): its
+   page in the browser where it has one, its API key asked otherwise. */
+function authOpenOpenCode(provider) {
+  authFor(provider);
+  $("auth-reason").textContent = tr("auth.oc.sub");
+  $("auth-reason").classList.remove("hidden");
+  authMsg("");
+  const modal = $("authmodal");
+  if (modal.classList.contains("hidden") || modal.classList.contains("closing")) openSheet(modal);
+  authRun("opencode:" + provider);
 }
 
 async function authClose() {
@@ -126,7 +148,7 @@ window.addEventListener("themechange", () => {
 async function authRun(kind) {
   if (AUTH.kind) await invoke("pty_close", { id: AUTH_TERM }).catch(() => {});
   $("auth-term-wrap").classList.remove("hidden");
-  $("auth-term-hint").textContent = tr(kind === "setup" ? "auth.term.setup" : "auth.term.login");
+  $("auth-term-hint").textContent = tr(kind === "setup" ? "auth.term.setup" : kind.startsWith("opencode:") ? "auth.oc.term" : "auth.term.login");
   authMsg("");
   const term = authTerm();
   term.reset();
@@ -163,6 +185,10 @@ listen("ia-exit", (e) => {
   if (kind === "login") {
     authLocalState();
     authMsg(tr("auth.login_done"));
+  } else if (kind?.startsWith("opencode:")) {
+    // Signed in or not, OpenCode's list of models says.
+    authMsg(tr("auth.oc.done"));
+    aiCheck(true);
   }
 });
 
@@ -178,7 +204,6 @@ listen("auth-token", (e) => {
 
 /* ------------------------------------------------------------ actions */
 
-$("opt-auth").addEventListener("click", () => authOpen());
 $("auth-close").addEventListener("click", authClose);
 $("auth-local-check").addEventListener("click", (e) => authCheck("local", e.currentTarget));
 $("auth-box-check").addEventListener("click", (e) => authCheck("container", e.currentTarget));
@@ -208,5 +233,7 @@ $("auth-token-save").addEventListener("click", async () => {
 });
 
 window.addEventListener("langchange", () => {
-  if (!$("authmodal").classList.contains("hidden")) authRefresh();
+  if ($("authmodal").classList.contains("hidden")) return;
+  if ($("authmodal").classList.contains("oc")) authFor(AUTH.provider);
+  else authRefresh();
 });

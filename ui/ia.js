@@ -83,7 +83,10 @@ async function iaRefresh() {
 /* Why a conversation is only read: its mode is not ready (anymore), or not
    chosen. A container conversation keeps yolobox, whichever sandbox new
    ones use. */
-const iaLockFor = (c) => (AIS.report && !aiEngineReady(c.engine) ? iaLockReason(c) : null);
+/* Conversations run by OpenCode (every provider but Anthropic): no
+   terminal of their own, only the chat. */
+const iaOnOpenCode = (c) => c?.agent?.backend === "opencode";
+const iaLockFor = (c) => (AIS.report && !aiConversationReady(c) ? iaLockReason(c) : null);
 
 /* New checks, or a new choice in Settings. */
 window.addEventListener("aichange", () => {
@@ -99,7 +102,10 @@ window.addEventListener("aichange", () => {
       iaHint(c);
     }
   } else iaRender();
-  if (!$("iamodal").classList.contains("hidden")) iaRenderEngines();
+  if (!$("iamodal").classList.contains("hidden")) {
+    iaRenderEngines();
+    iaRenderModels();
+  }
   iaApplyAi();
 });
 
@@ -146,6 +152,23 @@ function iaOrigin(c) {
 }
 
 const iaEngineName = (c) => tr(c.engine === "container" ? "ia.engine.container_short" : c.engine === "sandbox" ? "ia.engine.sandbox_short" : "ia.engine.local_short");
+
+/* Who answers a conversation, kept from its creation: Claude, or the
+   provider it was started with through OpenCode. */
+const iaProviderOf = (c) => (iaOnOpenCode(c) ? c.agent.provider || "opencode" : "anthropic");
+const iaProviderShort = (c) => {
+  const p = iaProviderOf(c);
+  return p === "anthropic" ? "Claude" : p === "opencode" ? tr("ai.prov.free_short") : aiProviderName(p);
+};
+/* Its logo, named in the tooltip; a provider without one keeps its name. */
+const iaProviderBadge = (c) => {
+  const p = iaProviderOf(c), name = esc(iaProviderShort(c)), logo = aiLogo(p);
+  return logo
+    ? `<span class="ia-prov logo" data-provider="${esc(p)}" role="img" title="${name}" aria-label="${name}">${logo}</span>`
+    : `<span class="ia-prov" data-provider="${esc(p)}" translate="no">${name}</span>`;
+};
+/* Where it runs, in words: Claude's engine; OpenCode is always local. */
+const iaWhere = (c) => (iaOnOpenCode(c) ? iaProviderShort(c) : `Claude · ${iaEngineName(c)}`);
 
 /* Missing or unreadable source: a real tile. The fallback is wired by a
    listener (below), never an inline onerror — the app's CSP (script-src
@@ -277,13 +300,13 @@ function iaRender() {
   $("ia-engine-tag").classList.toggle("hidden", detail);
   $("ia-new").classList.toggle("hidden", detail);
   $("ia-dacts").classList.toggle("hidden", !detail);
-  $("ia-views").classList.toggle("hidden", !detail);
+  $("ia-views").classList.toggle("hidden", !detail || iaOnOpenCode(IA.list.find((x) => x.id === IA.open)));
   $("ia-back").classList.toggle("hidden", !detail);
   if (!detail) $("ia-engine-tag").textContent = iaEngineLabel();
   iaApplyAi();
   sideCount("ia", IA.list.length);
   const c = detail && IA.list.find((x) => x.id === IA.open);
-  if (c) tbSet("ia", c.title, `${iaOrigin(c)} · ${iaEngineName(c)}`);
+  if (c) tbSet("ia", c.title, `${iaOrigin(c)} · ${iaWhere(c)}`);
   else tbSet("ia", tr("nav.create"), IA.list.length ? tr("ia.count", { n: IA.list.length }) : "");
   $("ia-detail").classList.toggle("hidden", !detail);
   $("ia-empty").classList.toggle("hidden", detail || IA.list.length > 0);
@@ -312,8 +335,8 @@ function iaCard(c) {
     <div class="ia-body">
       <h3>${esc(c.title)}</h3>
       <div class="ia-sub">${esc(iaOrigin(c))}</div>
-      <div class="ia-meta"><span title="${esc(when)}">${esc(fmtAgo(c.updated_at))}</span> · ${c.version ? `v${c.version}` : esc(tr("ia.draft"))} · ${esc(iaEngineName(c))}${pin}</div>
-      ${iaBadge(c)}
+      <div class="ia-meta"><span title="${esc(when)}">${esc(fmtAgo(c.updated_at))}</span> · ${c.version ? `v${c.version}` : esc(tr("ia.draft"))} ${iaOnOpenCode(c) ? "" : ` · ${esc(iaEngineName(c))}`}${pin}</div>
+      <div class="ia-tags">${iaBadge(c)}${iaProviderBadge(c)}</div>
     </div>
     <button class="ia-del" data-act="ask" data-id="${esc(c.id)}" title="${esc(tr("common.delete"))}" aria-label="${esc(tr("common.delete"))}">${IA_TRASH_GLYPH}</button>
   </article>`;
@@ -561,7 +584,6 @@ const IA_ENGINE_ICON = {
   container: '<svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 1 5 5v2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h1V7a5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3v2h6V7a3 3 0 0 0-3-3"/></svg>',
   local: '<svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-6v2h3v2H7v-2h3v-2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1m1 2v8h14V7z"/></svg>',
 };
-const IA_NEW_MODEL_KEY = "snapstudio.ia.newModel";
 
 function iaSheetTexts() {
   const create = IA.mode === "create";
@@ -583,8 +605,9 @@ function iaRenderEngines() {
   const ready = iaModes();
   const cur = ready.includes(IA.engine) ? IA.engine : ready[0] || "";
   IA.engine = cur;
-  // The Sandbox card runs in the chosen sandbox (built-in or yolobox).
-  $("ia-engines").innerHTML = [aiSandboxEngine(aiSandbox()), "local"]
+  // The Sandbox card runs in the chosen sandbox (built-in or yolobox);
+  // OpenCode only on this computer.
+  $("ia-engines").innerHTML = (aiUsesOpenCode() ? ["local"] : [aiSandboxEngine(aiSandbox()), "local"])
     .map((m) => {
       const on = m === cur, ok = ready.includes(m);
       const sub = ok
@@ -602,14 +625,43 @@ function iaRenderEngines() {
     .join("");
 }
 
-/* The Claude model of the new conversation: the account's default or one
-   of those the chat offers; the last choice comes back. */
+/* The model of the new conversation: the default one of Settings → AI,
+   changed here for this conversation only. Claude: the account's default
+   or one of those the chat offers. OpenCode: one of the provider's,
+   listed by OpenCode. */
 function iaRenderModels() {
-  const list = [["", tr("chat.model.default")], ...(typeof CHAT_MODELS !== "undefined" ? CHAT_MODELS : [])];
+  if (aiUsesOpenCode()) return iaRenderOpenCodeModels();
+  const list = aiModelChoices("anthropic");
   if (!list.some(([m]) => m === IA.newModel)) IA.newModel = "";
-  $("ia-models").innerHTML = list
-    .map(([m, name]) => `<button type="button" class="${m === IA.newModel ? "on" : ""}" data-model="${esc(m)}" role="radio" aria-checked="${m === IA.newModel}">${esc(name)}</button>`)
+  iaModelChoice("ia-claude-model", list, IA.newModel);
+}
+
+function iaRenderOpenCodeModels() {
+  const provider = aiProvider();
+  const choices = aiModelChoices(provider);
+  if (!IA.ocModelPicked || !IA.ocModel?.startsWith(provider + "/")) {
+    IA.ocModelPicked = false;
+    IA.ocModel = aiDefaultModel(provider);
+  }
+  const list = IA.ocModel && !choices.some(([m]) => m === IA.ocModel) ? [[IA.ocModel, IA.ocModel.slice(provider.length + 1)], ...choices] : choices;
+  if (!list.length) {
+    $("ia-models").replaceChildren();
+    return;
+  }
+  iaModelChoice("ia-oc-model", list, IA.ocModel);
+}
+
+function iaModelChoice(id, list, selected) {
+  let select = $(id);
+  if (!select) {
+    select = document.createElement("select");
+    select.id = id;
+    $("ia-models").replaceChildren(select);
+  }
+  select.innerHTML = list
+    .map(([value, name]) => `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(name)}</option>`)
     .join("");
+  choiceSelect(select, { name: () => tr("ia.new.model"), search: () => tr("ai.model.search") });
 }
 
 /* The text area grows with what is typed, up to its maximum height. */
@@ -621,7 +673,10 @@ function iaPromptFit() {
 
 function iaSheet(mode) {
   IA.mode = mode;
-  IA.newModel = iaLs(IA_NEW_MODEL_KEY) || "";
+  // The default model of Settings; changed here, for this conversation only.
+  IA.newModel = aiDefaultModel("anthropic");
+  IA.ocModelPicked = false;
+  IA.ocModel = aiUsesOpenCode() ? aiDefaultModel() : null;
   const create = mode === "create";
   $("ia-cfields").classList.toggle("hidden", !create);
   $("ia-new-icon").innerHTML = IA_GLYPH;
@@ -777,12 +832,12 @@ $("ia-engines").addEventListener("click", (e) => {
   IA.engine = b.dataset.engine;
   iaRenderEngines();
 });
-$("ia-models").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-model]");
-  if (!b) return;
-  IA.newModel = b.dataset.model;
-  localStorage.setItem(IA_NEW_MODEL_KEY, IA.newModel);
-  iaRenderModels();
+$("ia-models").addEventListener("change", (e) => {
+  if (e.target.id === "ia-claude-model") IA.newModel = e.target.value;
+  if (e.target.id === "ia-oc-model") {
+    IA.ocModel = e.target.value;
+    IA.ocModelPicked = true;
+  }
 });
 
 /* The size entered, or null when incomplete: then nothing is imposed. */
@@ -817,16 +872,22 @@ async function iaCreate() {
     $("ia-msg").className = "pf-test err";
     return;
   }
+  const provider = aiProvider();
+  const model = aiUsesOpenCode() ? IA.ocModel : IA.newModel || null;
+  if (aiUsesOpenCode() && !model?.startsWith(provider + "/")) {
+    $("ia-msg").textContent = tr("settings.ai.model.none");
+    $("ia-msg").className = "pf-test err";
+    return;
+  }
   const btn = $("ia-go");
   btn.disabled = true;
   $("ia-msg").textContent = tr("ia.new.preparing");
   $("ia-msg").className = "pf-test busy";
-  const model = IA.newModel || null;
   try {
     // Started from the model of the sheet: an edit conversation, its result
     // saved next to that file as for "Edit with AI".
     const c = from
-      ? await invoke("ia_create", { source: from.path, prompt: $("ia-prompt").value, engine: IA.engine, model })
+      ? await invoke("ia_create", { source: from.path, prompt: $("ia-prompt").value, engine: IA.engine, model, provider })
       : create
       ? await invoke("ia_create_blank", {
           prompt: $("ia-prompt").value,
@@ -834,12 +895,14 @@ async function iaCreate() {
           dest: IA.dest,
           bounds: iaBounds(),
           model,
+          provider,
         })
       : await invoke("ia_create", {
           source: IA.source.path,
           prompt: $("ia-prompt").value,
           engine: IA.engine,
           model,
+          provider,
         });
     const rest = IA.attach.filter((a) => a !== from);
     if (rest.length) CHAT.firstAttach.set(c.id, rest);
@@ -876,8 +939,11 @@ async function iaAskDelete(id) {
   if (typeof CHAT !== "undefined" && CHAT.busy.has(id)) rows.push([tr("ia.delete.item_answering"), true]);
   else if (plan.running) rows.push([tr("ia.delete.item_running"), false]);
   rows.push([tr("ia.delete.item_folder"), false]);
-  rows.push([plan.files ? tr("ia.delete.item_session", { n: plan.files }) : tr("ia.delete.item_nosession"), false]);
+  // Claude's session files and shared history: an OpenCode conversation has none.
+  const claude = !iaOnOpenCode(c);
+  if (claude) rows.push([plan.files ? tr("ia.delete.item_session", { n: plan.files }) : tr("ia.delete.item_nosession"), false]);
   $("iadel-list").innerHTML = rows.map(([t, warn]) => `<li${warn ? ' class="warn"' : ""}>${esc(t)}</li>`).join("");
+  $("iadel-keep").textContent = tr(claude ? "ia.delete.keep" : "ia.delete.keep_files");
   $("iadel-go").disabled = false;
   openSheet($("iadelmodal"));
   // Cancel has the focus: Enter alone must not delete.
@@ -1139,7 +1205,8 @@ async function iaOpen(id) {
   IA.open = id;
   // A conversation whose mode is not ready (anymore) is only read.
   IA.locked = iaLockFor(c);
-  if (IA.locked) IA.view = "chat";
+  // Chat only when locked or on OpenCode; otherwise the view last chosen.
+  IA.view = IA.locked || iaOnOpenCode(c) ? "chat" : iaLs("snapstudio.iaview") === "term" ? "term" : "chat";
   iaRender();
   $("ia-left").dataset.mode = IA.view;
   document.querySelectorAll("#ia-views [data-iaview]").forEach((b) => b.classList.toggle("on", b.dataset.iaview === IA.view));
@@ -1155,6 +1222,7 @@ async function iaOpen(id) {
 /* Why a conversation is read-only. */
 function iaLockReason(c) {
   if (aiChoice() === "off") return tr("ais.reason.off");
+  if (iaOnOpenCode(c)) return tr("ia.locked_opencode", { provider: aiProviderName(c.agent.provider) });
   return tr("ia.locked", { mode: tr("ais.mode." + c.engine) });
 }
 

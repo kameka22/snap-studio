@@ -105,7 +105,29 @@ function settingsShown() {
 
 /* ------------------------------------------------------------ AI */
 
+/* The provider panel, opened by "Change Provider"; applied by "Apply". */
+let setAiPanel = null;
+const setAiPanelOpen = () => $("set-ai-panel").classList.contains("open");
+/* "Apply" sits in the panel's own frame, under the list: each render
+   rebuilds the frame, so the row is kept here and put back in it. */
+const setAiApply = $("set-ai-apply");
+const setAiApplyRow = setAiApply.parentElement;
+
 function setAiRender() {
+  const off = aiChoice() === "off";
+  const provider = aiProvider();
+  $("set-ai-provider").innerHTML = `${off ? "" : aiLogo(provider)}<span>${esc(aiProviderLabel())}</span>`;
+  const ready = setAiReady();
+  $("set-ai-state").className = `ais-tag ${ready ? "ok" : "bad"}${off || ready === null ? " hidden" : ""}`;
+  $("set-ai-state").innerHTML = (ready ? AI_CHECK_SVG : "") + esc(tr(ready ? "ais.tag.ready" : "ais.tag.blocked"));
+  setAiConnRender(off ? "off" : provider);
+  setAiCompRender(ready, off);
+  setAiModelRender(off);
+  // Claude's own settings: where it works, which sandbox.
+  const claude = !aiUsesOpenCode() || off;
+  $("set-ai-claude").classList.toggle("hidden", !claude);
+  $("set-ai-claude-title").classList.toggle("hidden", !claude);
+  if (setAiPanel && setAiPanelOpen()) setAiPanel.render();
   $("set-ai-mode").value = aiChoice();
   // Which sandbox: with a Sandbox side, and where the built-in one exists.
   const side = aiWanted().some((m) => m !== "local");
@@ -115,16 +137,115 @@ function setAiRender() {
   // A yolobox user whose built-in sandbox is ready: offered, never switched.
   $("set-ai-builtin").classList.toggle("hidden", !(side && aiSandbox() === "yolobox" && AI_OS !== "windows" && AIS.report?.ready.sandbox));
   $("set-ai-mode")._seg?.render();
-  aiRenderChecks($("set-ai-checks"), aiChoice());
+}
+
+/* The provider can answer: OpenCode with it, or Claude in every chosen
+   mode. Null while unchecked or with the AI off. */
+function setAiReady() {
+  const r = AIS.report;
+  if (!r || aiChoice() === "off") return null;
+  return aiUsesOpenCode() ? aiOpenCodeReady() : !aiWanted().some((m) => !r.ready[m]);
 }
 
 /* The AI's dot: a chosen mode is not ready. */
 function setAiFlag() {
-  const r = AIS.report;
-  const flag = !!r && aiWanted().some((m) => !r.ready[m]);
-  document.querySelector('#set-menu .set-cat[data-cat="ai"]').classList.toggle("flag", flag);
+  document.querySelector('#set-menu .set-cat[data-cat="ai"]').classList.toggle("flag", setAiReady() === false);
 }
 
+/* The provider's own sign-in: Claude's account, a provider's through
+   OpenCode (installed first), Ollama running, none for the free models. */
+function setAiConnRender(provider) {
+  const row = $("set-ai-conn-row"), btn = $("set-ai-conn");
+  row.classList.toggle("hidden", provider === "off" || provider === "opencode");
+  if (provider === "off" || provider === "opencode") return;
+  if (provider === "anthropic") {
+    aiConnTag($("set-ai-conn-state"), null);
+    $("set-ai-conn-k").textContent = tr("auth.title");
+    $("set-ai-conn-sub").textContent = tr("settings.auth.sub");
+    btn.textContent = tr("settings.auth.manage");
+    btn.disabled = false;
+    btn.classList.remove("primary");
+    return;
+  }
+  const conn = aiOcConn(provider);
+  $("set-ai-conn-k").textContent = conn.title;
+  aiConnTag($("set-ai-conn-state"), AIS.oc?.path ? conn : null);
+  if (!AIS.oc?.path) {
+    $("set-ai-conn-sub").textContent = AIS.ocProgress ? aisInstallText() : tr("ai.prov.connect.needs_opencode");
+    btn.textContent = tr("ais.opencode.install");
+    btn.disabled = !!AIS.ocProgress || AIS.oc?.available === false;
+    btn.classList.add("primary");
+    return;
+  }
+  $("set-ai-conn-sub").textContent = conn.sub;
+  btn.textContent = conn.button;
+  btn.disabled = false;
+  btn.classList.toggle("primary", !conn.ok);
+}
+$("set-ai-conn").addEventListener("click", () => {
+  const provider = aiProvider();
+  if (provider === "anthropic") authOpen();
+  else if (!AIS.oc?.path) aiOpenCodeInstall();
+  else aiOcConnect(provider);
+});
+
+/* What the provider needs, folded while all is ready, open otherwise. The
+   user's own unfolding stays until the state changes. */
+let setAiCompWas = null;
+function setAiCompRender(ready, off) {
+  aiRenderChecks($("set-ai-checks"), aiChoice());
+  $("set-ai-comp").classList.toggle("hidden", off);
+  if (off) return;
+  const checking = !AIS.report || AIS.pending;
+  const todo = Number($("set-ai-checks").dataset.todo) || 0;
+  $("set-ai-comp-sub").textContent = checking ? tr("ais.checking") : ready ? tr("settings.ai.comp.ok") : tr("ais.head.todo", { n: Math.max(todo, 1) });
+  if (ready !== setAiCompWas) $("set-ai-comp").open = ready === false;
+  setAiCompWas = ready;
+}
+
+/* The default model: one of the provider's, none until it is signed in. */
+function setAiModelRender(off) {
+  $("set-ai-model-sec").classList.toggle("hidden", off);
+  if (off) return;
+  const provider = aiProvider();
+  const choices = aiModelChoices(provider);
+  const sel = $("set-ai-model");
+  const current = aiDefaultModel(provider) || "";
+  sel.innerHTML = choices.length
+    ? choices.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join("")
+    : `<option value="">—</option>`;
+  sel.value = choices.some(([v]) => v === current) ? current : choices[0]?.[0] || "";
+  sel.disabled = !choices.length;
+  $("set-ai-model-sub").textContent = tr(!choices.length ? "settings.ai.model.none" : "settings.ai.model.sub");
+}
+choiceSelect("set-ai-model", { name: () => tr("settings.ai.model.k"), search: () => tr("ai.model.search") });
+$("set-ai-model").addEventListener("change", (e) => {
+  aiSetDefaultModel(e.target.value);
+  toast(tr("settings.ai.model.changed", { model: e.target.selectedOptions[0]?.textContent || "" }));
+});
+
+function setAiPanelShow(on) {
+  $("set-ai-panel").classList.toggle("open", on);
+  $("set-ai-panel").inert = !on;
+  $("set-ai-prov").classList.toggle("choosing", on);
+  $("set-ai-change").setAttribute("aria-expanded", String(on));
+  if (!on) return;
+  // "Apply" only shows for a choice other than the current one.
+  const current = aiChoice() === "off" ? "off" : aiProvider();
+  const updateApply = (v) => setAiApplyRow.classList.toggle("hidden", !v || v === current);
+  setAiPanel = aiProviderPanel($("set-ai-panel-box"), { onChange: updateApply, onInput: updateApply });
+  $("set-ai-panel-box").querySelector(".ai-prov").append(setAiApplyRow);
+  updateApply(setAiPanel.value());
+  $("set-ai-panel-box").querySelector(".seg-btn.on")?.focus({ preventScroll: true });
+}
+$("set-ai-change").addEventListener("click", () => setAiPanelShow(!setAiPanelOpen()));
+setAiApply.addEventListener("click", () => {
+  const v = setAiPanel?.value();
+  if (!v) return;
+  setAiPanelShow(false);
+  aiApplyProvider(v);
+  toast(tr("ai.prov.applied", { provider: aiProviderLabel() }));
+});
 $("set-ai-mode").addEventListener("change", (e) => aiSetChoice(e.target.value));
 $("set-ai-sandbox").addEventListener("change", (e) => aiSetSandbox(e.target.value));
 $("set-ai-builtin-go").addEventListener("click", () => aiSetSandbox("builtin"));
@@ -140,6 +261,12 @@ window.addEventListener("aichange", () => {
 
 window.addEventListener("langchange", () => {
   if (setCurrent) tbSet("settings", tr("nav.settings"), setTitleOf(document.querySelector(`#set-stage .set-pane[data-cat="${setCurrent}"]`)));
+  // The panel's words are written by code: built again, keeping the choice.
+  if (setAiPanel && setAiPanelOpen()) {
+    const v = setAiPanel.value();
+    setAiPanelShow(true);
+    if (v) setAiPanel.set(v);
+  }
   if (setCurrent === "ai") setAiRender();
 });
 
@@ -281,7 +408,7 @@ async function aboutLoad() {
 function aboutDetails() {
   const engine = typeof ENG !== "undefined" && ENG.status?.installed ? `Snapmaker Orca ${ENG.status.version}` : "—";
   const ai = AIS.report ? aiAllowed().join(", ") || "not ready" : "not checked";
-  return [`Language: ${LANG}`, `Slicing engine: ${engine}`, `AI: ${aiChoice()} (ready: ${ai})`].join("\n");
+  return [`Language: ${LANG}`, `Slicing engine: ${engine}`, `AI: ${aiChoice()}, ${aiProvider()} (ready: ${ai})`].join("\n");
 }
 
 /* Opens a page of the project; a bug report comes prefilled. */

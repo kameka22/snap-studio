@@ -134,3 +134,64 @@ function flagSelect(sel) {
 }
 
 document.querySelectorAll("select[data-lang-picker]").forEach(flagSelect);
+
+/* ------------------------------------------------------------ long choices */
+
+/* A choice of any length, the language pickers' way: up to `pills`
+   options as segments side by side, beyond that a button opening the
+   search picker (an <optgroup> is one of its sections). The <select>
+   stays, hidden, the source of truth, as for segmented(). `name()`: the
+   choice's name, the picker's title; `pill`: the button rounded; `icon()`:
+   markup before the button's words. */
+function choiceSelect(sel, { pills = 4, name = () => "", search = () => "", pill = false, icon = () => "" } = {}) {
+  if (typeof sel === "string") sel = $(sel);
+  if (!sel || sel._seg) return sel?._seg;
+  const box = document.createElement("span");
+  box.className = "choice-for";
+  sel.after(box);
+  sel.classList.add("hidden");
+  const options = () => [...sel.options].map((o) => ({ value: o.value, label: o.text, group: o.parentElement.tagName === "OPTGROUP" ? o.parentElement.label : "", disabled: o.disabled }));
+  const render = () => {
+    const list = options();
+    const focused = box.contains(document.activeElement);
+    if (list.length && list.length <= pills) {
+      box.innerHTML = `<div class="seg seg-for" role="radiogroup" aria-label="${esc(name())}">${segHtml(
+        list.map((o) => ({ ...o, on: o.value === sel.value, disabled: o.disabled || sel.disabled })),
+        { roving: true }
+      )}</div>`;
+      if (focused) box.querySelector(".seg-btn.on")?.focus();
+      return;
+    }
+    const o = sel.selectedOptions[0];
+    box.innerHTML = `<button type="button" class="btn choice-btn${pill ? " pill" : ""}" aria-haspopup="dialog"${sel.disabled || !list.length ? " disabled" : ""} aria-label="${esc(`${name()}: ${o?.text || ""}`)}" title="${esc(o?.text || "")}">${icon()}<span>${esc(o?.text || "—")}</span><span class="sw-caret">▾</span></button>`;
+    if (focused) box.querySelector("button").focus();
+  };
+  box.addEventListener("click", (e) => {
+    const seg = e.target.closest(".seg-btn");
+    if (seg) {
+      if (!seg.disabled) setSelect(sel, seg.dataset.v);
+      return;
+    }
+    const btn = e.target.closest(".choice-btn");
+    if (!btn || btn.disabled) return;
+    const sections = [];
+    for (const o of options()) {
+      const g = o.group || name();
+      if (sections.at(-1)?.label !== g) sections.push({ label: g, items: [] });
+      sections.at(-1).items.push({ value: o.value, label: o.label });
+    }
+    openPicker(btn, {
+      sections,
+      value: sel.value,
+      placeholder: search(),
+      onPick: (v) => {
+        if (sel.isConnected && !sel.disabled && options().some((o) => o.value === v && !o.disabled)) setSelect(sel, v);
+      },
+      restoreFocus: () => box.querySelector(".choice-btn:not(:disabled), .seg-btn.on:not(:disabled)")?.focus(),
+    });
+  });
+  segKeys(box, (b) => b && !b.disabled && setSelect(sel, b.dataset.v));
+  segFollow(sel, render);
+  render();
+  return (sel._seg = { render, box });
+}

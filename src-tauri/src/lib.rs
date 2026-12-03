@@ -22,6 +22,8 @@ mod mesh;
 mod migrate;
 mod mixcolor;
 mod model3mf;
+mod opencode;
+mod opencode_install;
 mod orient;
 mod paint;
 mod plate;
@@ -434,6 +436,29 @@ async fn engine_install(app: tauri::AppHandle) -> Result<engine::Status, String>
 #[tauri::command]
 fn engine_cancel() {
     engine::cancel();
+}
+
+/// OpenCode as installed by the app: version, installed or not, size.
+#[tauri::command]
+fn ai_opencode_status() -> opencode_install::Status {
+    opencode_install::status()
+}
+
+/// Downloads and installs OpenCode; progress through `opencode-progress`.
+#[tauri::command]
+async fn ai_opencode_install(app: tauri::AppHandle) -> Result<opencode_install::Status, String> {
+    opencode_install::install(app).await.map_err(ui_err)
+}
+
+#[tauri::command]
+fn ai_opencode_cancel() {
+    opencode_install::cancel();
+}
+
+/// A provider's API key for OpenCode, when it has no sign-in page.
+#[tauri::command]
+fn ai_opencode_set_key(provider: String, key: String) -> Result<(), String> {
+    opencode::set_key(&provider, &key).map_err(ui_err)
 }
 
 #[tauri::command]
@@ -1585,11 +1610,12 @@ async fn ia_chat_send(
     text: String,
     images: Vec<chat::Attachment>,
     models: Option<Vec<String>>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    let pending = chat::PendingSend::register(&id);
     tauri::async_runtime::spawn_blocking(move || {
         let c = ia::get(&id).map_err(ui_err)?;
         let models: Vec<PathBuf> = models.unwrap_or_default().into_iter().map(PathBuf::from).collect();
-        chat::send(&app, &c, &text, &images, &models).map_err(ui_err)
+        chat::send(&app, &c, &text, &images, &models, &pending).map_err(ui_err)
     })
     .await
     .map_err(ui_err)?
@@ -1605,8 +1631,8 @@ async fn ia_attach_files(paths: Vec<String>) -> Result<Vec<ia_attach::Staged>, S
 }
 
 #[tauri::command]
-fn ia_chat_stop(id: String) -> Result<(), String> {
-    chat::stop(&id).map_err(ui_err)
+async fn ia_chat_stop(id: String) -> Result<(), String> {
+    off_main(move || chat::stop(&id).map_err(ui_err)).await
 }
 
 /// Answers a permission request; `input` carries an `AskUserQuestion`'s answers.
@@ -1620,6 +1646,14 @@ fn ia_chat_answer(id: String, request_id: String, allow: bool, always: bool, inp
 #[tauri::command]
 async fn ia_chat_model(id: String, model: Option<String>) -> Result<(), String> {
     off_main(move || chat::set_model(&id, model.as_deref()).map_err(ui_err)).await
+}
+
+/// The models an OpenCode conversation may choose (`provider/model`),
+/// Ollama's asked of it directly.
+#[tauri::command]
+async fn ia_opencode_models() -> Result<Vec<String>, String> {
+    let (listed, ollama) = tokio::join!(off_main(|| opencode::models().map_err(ui_err)), opencode::ollama_models());
+    Ok(opencode::merge_models(listed?, ollama))
 }
 
 /// What the conversation's terminal showed so far (base64), for its
@@ -1858,8 +1892,14 @@ fn ia_list() -> Vec<ia::Conversation> {
 }
 
 #[tauri::command]
-async fn ia_create(source: String, prompt: String, engine: String, model: Option<String>) -> Result<ia::Conversation, String> {
-    let model = creation_model(model)?;
+async fn ia_create(
+    source: String,
+    prompt: String,
+    engine: String,
+    model: Option<String>,
+    provider: Option<String>,
+) -> Result<ia::Conversation, String> {
+    let model = creation_model(model, &engine, provider.as_deref())?;
     // The source is converted to 3MF: a big mesh takes a while.
     off_main(move || {
         let c = ia::create(Path::new(&source), &prompt, &engine).map_err(ui_err)?;
@@ -1875,24 +1915,44 @@ fn ia_create_blank(
     dest: String,
     bounds: Option<[f32; 3]>,
     model: Option<String>,
+    provider: Option<String>,
 ) -> Result<ia::Conversation, String> {
-    let model = creation_model(model)?;
+    let model = creation_model(model, &engine, provider.as_deref())?;
     let c = ia::create_blank(&prompt, &engine, Path::new(&dest), bounds).map_err(ui_err)?;
     with_model(c, model)
 }
 
 /// Model chosen in the creation sheet, checked before anything is created.
-/// Empty or none: the account's default.
-fn creation_model(model: Option<String>) -> Result<Option<String>, String> {
+/// Empty or none: the account's default. `provider/model` is an OpenCode
+/// model: the conversation then runs on this computer, OpenCode asking
+/// before commands.
+fn creation_model(model: Option<String>, engine: &str, provider: Option<&str>) -> Result<Option<String>, String> {
+    if let Some(provider) = provider {
+        let model_provider = model.as_deref().and_then(opencode::split_model).map(|(p, _)| p);
+        if (provider != "anthropic" && model_provider != Some(provider)) || (provider == "anthropic" && model_provider.is_some()) {
+            return Err(t!("settings.ai.model.none"));
+        }
+    }
     match model.filter(|m| !m.is_empty()) {
+        Some(m) if opencode::split_model(&m).is_some() => {
+            if engine != "local" {
+                return Err(format!("OpenCode runs on this computer only, not in {engine}"));
+            }
+            Ok(Some(m))
+        }
         Some(m) if !chat::MODELS.contains(&m.as_str()) => Err(format!("unknown model: {m}")),
         m => Ok(m),
     }
 }
 
 /// The new conversation with its model, kept for its first start.
-fn with_model(c: ia::Conversation, model: Option<String>) -> Result<ia::Conversation, String> {
+fn with_model(mut c: ia::Conversation, model: Option<String>) -> Result<ia::Conversation, String> {
     let Some(m) = model else { return Ok(c) };
+    if let Some((provider, model)) = opencode::split_model(&m) {
+        c.agent = ia::ConversationAgent::OpenCode { provider: provider.into(), model: model.into(), session_id: None };
+        ia::save(&c).map_err(ui_err)?;
+        return Ok(c);
+    }
     chat::set_model(&c.id, Some(&m)).map_err(ui_err)?;
     ia::get(&c.id).map_err(ui_err)
 }
@@ -2367,6 +2427,11 @@ pub fn run() {
             ia_chat_stop,
             ia_chat_answer,
             ia_chat_model,
+            ia_opencode_models,
+            ai_opencode_status,
+            ai_opencode_install,
+            ai_opencode_cancel,
+            ai_opencode_set_key,
             ia_chat_running,
             ia_chat_close,
             ia_term_screen,
@@ -2496,10 +2561,24 @@ mod tests {
 
     #[test]
     fn creation_model_is_checked_first() {
-        assert_eq!(creation_model(None), Ok(None));
-        assert_eq!(creation_model(Some(String::new())), Ok(None));
-        assert_eq!(creation_model(Some("claude-opus-5-5".into())), Ok(Some("claude-opus-5-5".into())));
-        assert!(creation_model(Some("gpt-9".into())).is_err());
+        assert_eq!(creation_model(None, "sandbox", None), Ok(None));
+        assert_eq!(creation_model(Some(String::new()), "sandbox", None), Ok(None));
+        assert_eq!(creation_model(Some("claude-opus-5-5".into()), "sandbox", None), Ok(Some("claude-opus-5-5".into())));
+        assert!(creation_model(Some("gpt-9".into()), "local", None).is_err());
+    }
+
+    #[test]
+    fn an_opencode_model_runs_on_this_computer() {
+        assert_eq!(creation_model(Some("opencode/big-pickle".into()), "local", None), Ok(Some("opencode/big-pickle".into())));
+        assert!(creation_model(Some("opencode/big-pickle".into()), "sandbox", None).is_err());
+        assert!(creation_model(None, "local", Some("opencode")).is_err());
+        assert!(creation_model(Some("openai/gpt-5".into()), "local", Some("opencode")).is_err());
+        assert!(creation_model(Some("opencode/big-pickle".into()), "local", Some("opencode")).is_ok());
+        assert_eq!(opencode::split_model("openrouter/anthropic/claude-x"), Some(("openrouter", "anthropic/claude-x")));
+        assert_eq!(opencode::split_model("claude-opus-5-5"), None);
+        assert_eq!(opencode::split_model("/big-pickle"), None);
+        assert_eq!(opencode::split_model("a b/c"), None);
+        assert_eq!(opencode::split_model("openai/"), None);
     }
 
     #[test]

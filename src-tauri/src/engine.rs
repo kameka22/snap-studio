@@ -186,30 +186,44 @@ fn part_path() -> PathBuf {
 /// connection must not keep the install busy for ever.
 const STALL_S: u32 = 30;
 
-/// `a.url` to `part`, its size and checksum verified. Cancel is read every
-/// second, whether bytes come or not.
+/// `a.url` to `part`, its size and checksum verified.
 async fn download(app: &AppHandle, a: &Asset, part: &Path) -> Result<()> {
+    fetch(&a.url, a.size, &a.sha256, part, &CANCEL, |phase, done, total| emit(app, phase, done, total)).await
+}
+
+/// `url` to `part`, `size` bytes whose SHA-256 is `sha256`: anything else is
+/// refused. `cancel` is read every second, whether bytes come or not;
+/// `progress` gets the phase ("download", then "verify"), bytes done and
+/// total. Shared with OpenCode's installation.
+pub(crate) async fn fetch(
+    url: &str,
+    size: u64,
+    sha256: &str,
+    part: &Path,
+    cancel: &AtomicBool,
+    progress: impl Fn(&'static str, u64, u64),
+) -> Result<()> {
     use futures_util::StreamExt;
     let resp = reqwest::Client::builder()
         .user_agent("Snap-Studio")
         .connect_timeout(std::time::Duration::from_secs(15))
         .build()?
-        .get(&a.url)
+        .get(url)
         .send()
         .await?;
     if !resp.status().is_success() {
         return Err(anyhow!(crate::t!("err.download_refused", status = resp.status())));
     }
-    let total = resp.content_length().unwrap_or(a.size);
+    let total = resp.content_length().unwrap_or(size);
     let mut file = std::fs::File::create(part)?;
     let mut hash = Sha256::new();
     let mut done = 0u64;
     let mut last = 0u64;
     let mut idle = 0u32;
     let mut stream = resp.bytes_stream();
-    emit(app, "download", 0, total);
+    progress("download", 0, total);
     loop {
-        if CANCEL.load(Ordering::Relaxed) {
+        if cancel.load(Ordering::Relaxed) {
             return Err(anyhow!(crate::t!("err.download_cancelled")));
         }
         let chunk = match tokio::time::timeout(std::time::Duration::from_secs(1), stream.next()).await {
@@ -226,26 +240,26 @@ async fn download(app: &AppHandle, a: &Asset, part: &Path) -> Result<()> {
         idle = 0;
         done += chunk.len() as u64;
         // More than announced: not the file the manifest describes.
-        if done > a.size {
-            return Err(anyhow!(crate::t!("err.download_size", got = done, want = a.size)));
+        if done > size {
+            return Err(anyhow!(crate::t!("err.download_size", got = done, want = size)));
         }
         file.write_all(&chunk)?;
         hash.update(&chunk);
         // One update per half megabyte is enough for the progress bar.
         if done - last > 512 * 1024 || done == total {
-            emit(app, "download", done, total);
+            progress("download", done, total);
             last = done;
         }
     }
     file.flush()?;
     drop(file);
-    if done != a.size {
-        return Err(anyhow!(crate::t!("err.download_size", got = done, want = a.size)));
+    if done != size {
+        return Err(anyhow!(crate::t!("err.download_size", got = done, want = size)));
     }
 
-    emit(app, "verify", done, total);
+    progress("verify", done, total);
     let got = hex(&hash.finalize());
-    if !got.eq_ignore_ascii_case(&a.sha256) {
+    if !got.eq_ignore_ascii_case(sha256) {
         return Err(anyhow!(crate::t!("err.checksum")));
     }
     Ok(())

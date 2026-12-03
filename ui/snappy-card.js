@@ -193,9 +193,12 @@ function snappyShow(item, live) {
     case "exited":
       if (live) snappySetBusy(false);
       break;
+    case "retry":
+      if (live) snappyAdd(snappyDiv("snappy-note", tr("chat.opencode_retry", { n: item.n, error: item.error })));
+      break;
     case "auth":
       if (live) {
-        const note = snappyDiv("snappy-note error", tr("chat.auth_failed"));
+        const note = snappyDiv("snappy-note error", tr(item.opencode ? "chat.opencode_auth_failed" : "chat.auth_failed"));
         const b = document.createElement("button");
         b.className = "btn small";
         b.textContent = tr("chat.auth_fix");

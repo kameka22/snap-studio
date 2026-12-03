@@ -236,17 +236,26 @@ function chatNote(text, kind = "") {
 /* Claude could not sign in: say so with a way out, and open the account
    window at once. The turn ends by itself (the backend interrupts it). */
 function chatAuthFailed() {
-  const engine = IA.list.find((x) => x.id === CHAT.id)?.engine || "local";
-  const note = chatDiv("chat-note error", tr("chat.auth_failed"));
+  const c = IA.list.find((x) => x.id === CHAT.id);
+  const engine = c?.engine || "local";
+  // OpenCode: its provider signs in again, through OpenCode; the free
+  // models and Ollama have no sign-in, Settings say what is wrong.
+  const opencode = iaOnOpenCode(c);
+  const fix = !opencode
+    ? () => authOpen({ engine })
+    : !aiHasSignIn(c.agent.provider)
+      ? () => aiOpenSettings()
+      : () => authOpenOpenCode(c.agent.provider);
+  const note = chatDiv("chat-note error", tr(opencode ? "chat.opencode_auth_failed" : "chat.auth_failed"));
   const btn = document.createElement("button");
   btn.className = "btn small chat-note-btn";
   btn.textContent = tr("chat.auth_fix");
-  btn.addEventListener("click", () => authOpen({ engine }));
+  btn.addEventListener("click", fix);
   note.appendChild(btn);
   chatClearEmpty();
   chatAdd(note);
   chatMoveWorkingDown();
-  authOpen({ engine });
+  if (!opencode) fix();
 }
 
 /* A permission Claude asks for. `live`: answerable now. */
@@ -455,6 +464,11 @@ function chatHandle(ev, live) {
       if (ev.subtype === "api_retry" && live && ev.error !== "authentication_failed") {
         chatNote(tr("chat.retry", { n: ev.attempt, max: ev.max_retries }), "muted");
       }
+      // OpenCode tries the provider again by itself, until it gives up or
+      // the turn is stopped.
+      if (ev.subtype === "opencode_retry" && live) chatNote(tr("chat.opencode_retry", { n: ev.attempt, error: ev.error || "" }), "muted");
+      // OpenCode could not reopen the session: a new one goes on.
+      if (ev.subtype === "opencode_session_lost") chatNote(tr("chat.opencode_session_lost"), "muted");
       break;
     case "stream_event": {
       const e = ev.event || {};
@@ -532,7 +546,7 @@ function chatHandle(ev, live) {
       break;
     case "exited":
       if (CHAT.busy.has(CHAT.id)) {
-        chatNote(tr("chat.exited"), "muted");
+        chatNote(tr(iaOnOpenCode(CHAT.conv) ? "chat.opencode_exited" : "chat.exited"), "muted");
         // What the process said on stderr: the reason, when it failed to start.
         if (ev.stderr) chatNote(String(ev.stderr), "muted pre");
         // A sandbox that could not start, in words (chat.rs).
@@ -576,18 +590,53 @@ const CHAT_MODELS = [
 ];
 const chatModelName = (id) => CHAT_MODELS.find(([m]) => id && id.startsWith(m.replace(/-\d{8}$/, "")))?.[1] || id || "";
 
+/* OpenCode's models ("provider/model"): the free ones and those of the
+   providers signed in, asked once. */
+let chatOcModels = null;
+function chatOpenCodeModels() {
+  chatOcModels ||= invoke("ia_opencode_models").catch((e) => {
+    chatOcModels = null;
+    console.warn("OpenCode models:", e);
+    return [];
+  });
+  return chatOcModels;
+}
+
+async function chatModelFillOpenCode(c) {
+  const sel = $("chat-model");
+  const fill = (models) => {
+    const prefix = c.agent.provider + "/";
+    const current = prefix + c.agent.model;
+    const available = models.filter((model) => model.startsWith(prefix));
+    const all = available.includes(current) ? available : [current, ...available];
+    sel.innerHTML = all.map((model) => `<option value="${esc(model)}">${esc(model.slice(prefix.length))}</option>`).join("");
+    sel.value = current;
+  };
+  fill([]);
+  const models = await chatOpenCodeModels();
+  // Still the same conversation once the list arrives.
+  if (CHAT.conv === c) fill(models);
+}
+
 function chatModelFill(c) {
+  if (iaOnOpenCode(c)) return chatModelFillOpenCode(c);
   const sel = $("chat-model");
   sel.innerHTML = [["", tr("chat.model.default")], ...CHAT_MODELS].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join("");
   sel.value = CHAT_MODELS.some(([m]) => m === c.model) ? c.model : "";
 }
 
+// A button opening the search picker, as the language pickers.
+choiceSelect("chat-model", { pills: 0, pill: true, name: () => tr("chat.model.title"), search: () => tr("ai.model.search"), icon: () => (CHAT.conv ? aiLogo(iaProviderOf(CHAT.conv)) : "") });
 $("chat-model").addEventListener("change", (e) => {
   if (!CHAT.id) return;
   const model = e.target.value || null;
-  if (CHAT.conv) CHAT.conv.model = model;
+  const opencode = iaOnOpenCode(CHAT.conv);
+  if (opencode && model) {
+    CHAT.conv.agent.model = model.slice(CHAT.conv.agent.provider.length + 1);
+  } else if (CHAT.conv) CHAT.conv.model = model;
+  const name = opencode ? model : model ? chatModelName(model) : tr("chat.model.default");
   invoke("ia_chat_model", { id: CHAT.id, model })
-    .then(() => toast(tr("chat.model.changed", { model: model ? chatModelName(model) : tr("chat.model.default") })))
+    .then(() => toast(tr("chat.model.changed", { model: name })))
     .catch((err) => toast(String(err), true));
 });
 
@@ -675,17 +724,24 @@ async function chatSend(text, attachments) {
   chatList.scrollTop = chatList.scrollHeight;
   chatSetBusy(true);
   // The first start of the sandbox builds its image: say so, it takes a while.
-  if (c?.engine === "container" && !(await invoke("ia_chat_running", { id }).catch(() => true))) {
+  if (c?.engine === "container" && !c.started) {
     if (CHAT.id === id) chatNote(tr("ia.sandbox_starting"), "muted");
   }
   try {
-    await invoke("ia_chat_send", {
+    const sent = await invoke("ia_chat_send", {
       id,
       text,
       images: images.map(({ name, media_type, data }) => ({ name, media_type, data })),
       models: models.map((m) => m.path),
     });
-    if (c) c.started = true;
+    if (sent && c) c.started = true;
+    if (!sent) {
+      if (CHAT.id === id) chatSetBusy(false);
+      else {
+        CHAT.busy.delete(id);
+        iaStatusChanged();
+      }
+    }
   } catch (e) {
     if (CHAT.id === id) {
       chatSetBusy(false);

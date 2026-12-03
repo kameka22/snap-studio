@@ -461,6 +461,13 @@ code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
 .seg.cards .seg-card:focus-visible { box-shadow: 0 0 0 1px var(--accent), var(--focus-ring); }
 .grow-row.stack { flex-wrap: wrap; }
 .grow-row.stack > .seg.cards { flex: 1 0 100%; }
+/* An AI provider's logo (ai-logos.js): one colour, the text's. */
+.ai-logo { flex: none; width: 1em; height: 1em; }
+.seg.cards .seg-card:has(.seg-logo) { padding-right: 46px; }
+.seg.cards .seg-card .seg-logo { position: absolute; right: 14px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); color: var(--text-secondary); }
+.seg.cards .seg-card.on .seg-logo { color: var(--text); }
+#set-ai-provider { display: flex; align-items: center; gap: 6px; }
+#set-ai-provider .ai-logo { width: 14px; height: 14px; }
 
 /* ---------- body ---------- */
 .files-body { flex: 1; display: flex; min-height: 0; }
@@ -1577,6 +1584,48 @@ body:not(:has(#view-prepare:not(.hidden))) .toast.prep-only { display: none; }
 .set-title { margin: 0 2px 14px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .set-ai { padding: 10px 14px; }
 .set-ai-foot { margin-top: 10px; }
+/* The provider's card: its components, folded under one row. */
+.set-ai-comp { border-top: 1px solid var(--card-border); }
+.set-ai-comp > summary { list-style: none; cursor: default; }
+.set-ai-comp > summary::-webkit-details-marker { display: none; }
+.set-ai-comp-more { font-size: 12px; color: var(--accent); white-space: nowrap; }
+.set-ai-comp-more::after { content: "\00a0›"; display: inline-block; transition: transform 0.15s; }
+.set-ai-comp[open] .set-ai-comp-more::after { transform: rotate(90deg); }
+.set-ai-comp .set-ai { padding-top: 0; }
+#set-ai-prov .grow-row > .ais-tag, .ai-prov .grow-row > .ais-tag { flex: none; }
+/* The provider panel, unfolded in the card under "Change Provider": its
+   own list loses its frame, and the account row (shown in the panel)
+   folds away while it is open. */
+#set-ai-conn-row, .set-ai-panel-in { border-top: 1px solid var(--card-border); }
+#set-ai-panel .group { border: 0; border-radius: 0; background: none; margin: 0; }
+/* It slides open: its height from 0 to its content's, the list fading in
+   and settling down a little; closing is quicker than opening. */
+#set-ai-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.18s cubic-bezier(0.4, 0, 1, 1);
+}
+#set-ai-panel.open {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.set-ai-panel-in {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.14s ease-in, transform 0.18s cubic-bezier(0.4, 0, 1, 1);
+}
+#set-ai-panel.open .set-ai-panel-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.22s ease-out 0.04s, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#set-ai-panel:not(.open) .set-ai-panel-in { border-top-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  #set-ai-panel, #set-ai-panel.open, .set-ai-panel-in, #set-ai-panel.open .set-ai-panel-in { transition: none; }
+}
+#set-ai-prov.choosing #set-ai-conn-row { display: none; }
 .settings-page { width: 100%; max-width: 640px; padding: 20px 22px 28px; }
 .set-section {
   margin: 20px 2px 8px;
@@ -2224,6 +2273,8 @@ body.no-toolbar .toolbar { display: none; }
 .ia-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, transparent); grid-column: 2 / span 2; justify-self: start; }
 .ia-seg button { font: inherit; font-size: 12px; padding: 4px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); cursor: pointer; }
 .ia-seg button.on { background: var(--control-bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.ia-seg:has(select) { background: none; padding: 0; }
+.ia-seg .choice-btn { border: 1px solid var(--control-border); background: var(--control-bg); color: var(--text); padding: 3px 10px; }
 .ia-seg button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* ---------- conversation: bar, terminal ---------- */
@@ -4098,6 +4149,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .auth-paste-row { display: flex; gap: 6px; margin-top: 6px; }
 .auth-paste-row .field { flex: 1; min-width: 0; font-family: ui-monospace, Menlo, monospace; }
 .auth-term { display: flex; flex-direction: column; gap: 6px; }
+#authmodal.oc .auth-claude { display: none; }
 .auth-term-hint { font-size: 12px; color: var(--text-secondary); }
 .auth-term-host {
   height: 220px;
@@ -4132,6 +4184,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ais-tag { padding: 1px 7px; border-radius: 999px; font-size: 10px; letter-spacing: 0; text-transform: none; }
 .ais-tag.ok { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
 .ais-tag.bad { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.ais-tag-ic { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
 .ais-row {
   display: grid;
   grid-template-columns: 18px 172px minmax(0, 1fr);
@@ -4165,31 +4218,19 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 /* Welcome assistant: the AI step */
 .w-ai { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
-.w-ai-q { font-size: 13px; font-weight: 600; margin-top: 4px; }
-.w-opts { display: flex; flex-direction: column; gap: 6px; }
-.w-opts.two { flex-direction: row; }
-.w-opts.two .w-opt { flex: 1; }
-.w-opt {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 9px 12px 9px 34px;
-  border: 1px solid var(--control-border);
-  border-radius: 10px;
-  background: var(--control-bg);
-  cursor: default;
-}
-.w-opt input { position: absolute; left: 12px; top: 11px; margin: 0; accent-color: var(--accent); }
-.w-opt b { font-size: 13px; font-weight: 600; }
-.w-opt b em { font-style: normal; font-weight: 500; font-size: 11px; color: var(--accent); margin-left: 4px; }
-.w-opt small { font-size: 11.5px; color: var(--text-secondary); line-height: 1.35; }
-.w-opt:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.w-ai-where.off { opacity: 0.4; }
-/* With the checks shown, the introduction gives them its room. */
-.w-step:has(#w-ai-result:not(.hidden)) .w-lead { display: none; }
-.w-ai-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-weight: 600; }
+.w-ai-desc { margin: 0; font-size: 13px; text-align: center; }
+#w-ai-more { align-self: center; }
+#w-ai-panel .group { margin: 0; }
 #w-ai-recheck { align-self: flex-start; }
+/* With the provider panel open, the introduction gives it its room. */
+.w-step:has(#w-ai-panel:not(.hidden)) .w-lead { display: none; }
+/* The provider panel (welcome, Settings → AI). */
+.ai-prov .grow-row > .k { flex: 1; }
+.ai-prov label.grow-row .field { width: 180px; }
+.ai-prov details.grow-row { display: block; }
+.ai-prov details.grow-row summary { cursor: default; color: var(--text-secondary); font-size: 12px; }
+.ai-prov details .auth-paste-row { margin-top: 8px; }
+.ai-prov .ai-prov-apply { justify-content: center; }
 
 /* AI tab: why conversations cannot start */
 .ia-blocked {
@@ -4842,6 +4883,14 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* Model of the conversation, beside the paperclip: a quiet pill. */
 .chat-model { flex: none; align-self: center; max-width: 120px; height: 26px; padding: 0 22px 0 9px; border-radius: 999px; border: 1px solid var(--separator); background-color: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .chat-model:hover { color: var(--text); border-color: var(--control-border); }
+.choice-for { display: inline-flex; min-width: 0; }
+.choice-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 240px; }
+.choice-btn > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-btn .sw-caret { color: var(--text-tertiary); font-size: 10px; }
+.choice-btn .ai-logo { width: 13px; height: 13px; }
+.choice-btn.pill { height: 26px; max-width: 180px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--separator); background: transparent; color: var(--text-secondary); font-size: 12px; }
+.choice-btn.pill:hover { color: var(--text); border-color: var(--control-border); }
+.choice-for:has(.pill) { flex: none; align-self: center; }
 
 /* Camera controls, as on a video player: shown on hover, the enlarge
    button on the right (a double-click still works). */
@@ -4976,6 +5025,19 @@ mark.ia-hit { background: color-mix(in srgb, var(--accent) 22%, transparent); co
 .ia-st.running::before { animation: ia-pulse 1.1s ease-in-out infinite; }
 .ia-st.error { color: var(--danger); background: var(--danger-soft); }
 .ia-st.draft { color: var(--warning-text); background: color-mix(in srgb, var(--warning) 16%, transparent); }
+/* Beside it, who answers: kept from the conversation's creation. */
+.ia-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+.ia-tags .ia-st { margin-top: 0; }
+.ia-prov {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--separator);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.ia-prov.logo { display: inline-flex; padding: 0; border: 0; }
+.ia-prov.logo .ai-logo { width: 15px; height: 15px; }
 @keyframes ia-pulse { 50% { opacity: 0.3; } }
 
 /* ---------- delete / stop ---------- */
