@@ -236,10 +236,16 @@ function iaStatusChanged() {
 /* Conversations under the sidebar's AI entry, like recent folders under
    Files; the open conversation is selected there. */
 const IA_GLYPH = '<svg viewBox="0 0 24 24"><path d="M12 2.5 14 8l5.5 2-5.5 2-2 5.5L10 12 4.5 10 10 8zm6.5 10 1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z"/></svg>';
+/* The sidebar's way to every conversation: an arrow. */
+const IA_ALL_GLYPH = '<svg viewBox="0 0 24 24"><path d="m12 4-1.4 1.4 5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8z"/></svg>';
+
 function iaRenderSide() {
   const box = $("side-ia");
   box.innerHTML = "";
-  for (const c of IA.list) {
+  const ordered = [...IA.list].sort((a, b) =>
+    Number(IA.pinned.has(b.id)) - Number(IA.pinned.has(a.id)) || b.updated_at - a.updated_at
+  );
+  for (const c of ordered.slice(0, 4)) {
     const b = document.createElement("button");
     b.className = "side-item";
     b.dataset.conv = c.id;
@@ -251,6 +257,16 @@ function iaRenderSide() {
     };
     b.oncontextmenu = (e) => iaMenu(c.id, e.clientX, e.clientY);
     box.appendChild(b);
+  }
+  if (ordered.length > 4) {
+    const all = document.createElement("button");
+    all.className = "side-item";
+    all.innerHTML = `<span class="glyph" aria-hidden="true">${IA_ALL_GLYPH}</span><span class="lbl">${esc(tr("ia.list.all"))}</span>`;
+    all.onclick = () => {
+      switchView("ia");
+      if (IA.open) iaBack();
+    };
+    box.appendChild(all);
   }
   sideSync();
 }
@@ -281,6 +297,9 @@ function iaRender() {
   iaRenderList();
 }
 
+/* A card's delete button: a bin, as the conversation's own. */
+const IA_TRASH_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z"/></svg>';
+
 function iaCard(c) {
   // A created object has nothing to show before Claude's first export.
   const thumb = c.version
@@ -296,7 +315,7 @@ function iaCard(c) {
       <div class="ia-meta"><span title="${esc(when)}">${esc(fmtAgo(c.updated_at))}</span> · ${c.version ? `v${c.version}` : esc(tr("ia.draft"))} · ${esc(iaEngineName(c))}${pin}</div>
       ${iaBadge(c)}
     </div>
-    <button class="ia-del" data-act="ask" data-id="${esc(c.id)}" title="${esc(tr("common.delete"))}" aria-label="${esc(tr("common.delete"))}">✕</button>
+    <button class="ia-del" data-act="ask" data-id="${esc(c.id)}" title="${esc(tr("common.delete"))}" aria-label="${esc(tr("common.delete"))}">${IA_TRASH_GLYPH}</button>
   </article>`;
 }
 
@@ -987,6 +1006,8 @@ onMenu("ia", async (arg) => {
   if (what === "pin") {
     IA.pinned.has(id) ? IA.pinned.delete(id) : IA.pinned.add(id);
     iaSavePins();
+    // The sidebar shows the pinned conversations first.
+    iaRenderSide();
     if (!IA.open) iaRenderList();
   }
   if (what === "save") {

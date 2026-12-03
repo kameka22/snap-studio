@@ -1513,6 +1513,7 @@
   "ia.count_shown": {
     "other": "{n} 件中 {shown} 件の会話"
   },
+  "ia.list.all": "すべてのオブジェクト",
   "ia.list.search": "会話を検索",
   "ia.list.kind": "種類",
   "ia.list.kind_all": "すべての種類",
